@@ -5,16 +5,21 @@ import * as outboundService from '@/services/outbound.service'
 import type { OutboundSearch } from '@/types/outbound'
 
 export interface QuickSearchInput {
-  niche: string
+  /** Um ou mais termos ("dentista, ortodontista"): uma busca por termo, até o limite de buscas abertas. */
+  niches: string[]
   region: string
   /** Campanha (perfil de cliente) existente; ausente = cria uma campanha na hora com `icp`. */
   campaignId?: string
   icp?: string
+  geo?: outboundService.SearchGeo | null
+  depth: number
+  maxTimeSeconds: number
+  targetQty: number
 }
 
 /**
  * Busca direta: usa a campanha escolhida ou cria uma "busca rápida" pausada
- * (status paused não gera buscas automáticas) e enfileira 1 busca manual.
+ * (paused não gera buscas automáticas) e enfileira as buscas manuais.
  */
 export const useOutboundQuickSearch = () => {
   const queryClient = useQueryClient()
@@ -23,17 +28,22 @@ export const useOutboundQuickSearch = () => {
   const profileId = useAuthStore((s) => s.profile?.id)
 
   return useMutation({
-    mutationFn: async (input: QuickSearchInput): Promise<OutboundSearch> => {
-      // Checa a fila antes de criar campanha, para não deixar campanha órfã quando o banco recusar a 4ª busca.
+    mutationFn: async (input: QuickSearchInput): Promise<OutboundSearch[]> => {
+      // Checa a fila antes de criar campanha, para não deixar campanha órfã quando o banco recusar.
       const open = await outboundService.countOpenOutboundSearches(companyId!)
-      if (open >= outboundService.MAX_OPEN_SEARCHES) {
+      const slots = outboundService.MAX_OPEN_SEARCHES - open
+      if (slots <= 0) {
         throw new Error(`Já existem ${outboundService.MAX_OPEN_SEARCHES} buscas na fila ou em andamento. Aguarde uma terminar.`)
+      }
+      const niches = input.niches.slice(0, slots)
+      if (niches.length < input.niches.length) {
+        toast.info(`Cabem ${slots} buscas agora; ${input.niches.length - niches.length} ficaram de fora.`)
       }
       let campaignId = input.campaignId
       if (!campaignId) {
         const campaign = await outboundService.createOutboundCampaign(companyId!, profileId ?? null, {
-          name: `${input.niche} · ${input.region}`,
-          niches: [input.niche],
+          name: `${niches.join(', ')} · ${input.region.split(',')[0].trim()}`,
+          niches,
           regions: [input.region],
           icp: input.icp?.trim() || null,
           min_score: 60,
@@ -46,10 +56,19 @@ export const useOutboundQuickSearch = () => {
         })
         campaignId = campaign.id
       }
-      const [search] = await outboundService.createOutboundSearches(companyId!, userId!, campaignId, [
-        { niche: input.niche, region: input.region },
-      ])
-      return search
+      return outboundService.createOutboundSearches(
+        companyId!,
+        userId!,
+        campaignId,
+        niches.map((niche) => ({
+          niche,
+          region: input.region,
+          geo: input.geo,
+          depth: input.depth,
+          max_time_seconds: input.maxTimeSeconds,
+          target_qty: input.targetQty,
+        })),
+      )
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['outbound-searches'] })

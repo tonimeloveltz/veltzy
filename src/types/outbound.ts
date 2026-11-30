@@ -71,6 +71,9 @@ export interface OutboundCompany {
   deal_id: string | null
   /** Busca que trouxe a empresa (Fase 1.5). null = empresas anteriores ("busca de teste"). */
   search_id: string | null
+  /** Coordenadas do place (Fase 1.5c, gravadas pelo ingest). Fallback: raw.source.latitude/longitude. */
+  lat?: number | null
+  lon?: number | null
   discarded_reason: string | null
   created_at: string
   updated_at: string
@@ -151,6 +154,16 @@ export interface OutboundSearch {
   new_count: number | null
   duplicate_count: number | null
   error: string | null
+  /** Modo geo (Fase 1.5c). Todos null = busca por texto. */
+  location_label?: string | null
+  lat?: number | null
+  lon?: number | null
+  radius_m?: number | null
+  zoom?: number | null
+  depth?: number | null
+  max_time_seconds?: number | null
+  lang?: string | null
+  target_qty?: number | null
   queued_at: string | null
   started_at: string | null
   finished_at: string | null
