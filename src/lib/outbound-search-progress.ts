@@ -24,13 +24,10 @@ export interface SearchProgress {
   done: boolean
 }
 
-/**
- * Texto de progresso em linguagem simples. Empresa sem site não passa pela análise
- * (o motor só lê site), então conta como analisada para a barra não travar.
- */
+/** Texto de progresso em linguagem simples. Analisada = stage diferente de 'found' (o motor qualifica com ou sem site). */
 export const searchProgress = (
   search: OutboundSearch,
-  companies: Pick<OutboundCompany, 'stage' | 'website'>[],
+  companies: Pick<OutboundCompany, 'stage'>[],
   queueAhead: number,
 ): SearchProgress => {
   switch (search.status) {
@@ -50,7 +47,7 @@ export const searchProgress = (
   }
 
   const total = companies.length
-  const pending = companies.filter((c) => c.stage === 'found' && !!c.website).length
+  const pending = companies.filter((c) => c.stage === 'found').length
   const analyzed = total - pending
 
   if (total === 0) {
