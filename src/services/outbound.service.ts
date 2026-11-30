@@ -121,9 +121,22 @@ export const countOpenOutboundSearches = async (companyId: string): Promise<numb
   return count ?? 0
 }
 
+/** Parâmetros do modo geo (igual à UI do Prospecta). Ausentes = busca por texto. */
+export interface SearchGeo {
+  location_label: string | null
+  lat: number
+  lon: number
+  radius_m: number
+  zoom: number
+}
+
 export interface SearchCombo {
   niche: string
   region: string
+  geo?: SearchGeo | null
+  depth?: number
+  max_time_seconds?: number
+  target_qty?: number
 }
 
 /** Enfileira buscas manuais. RLS exige status queued, origin manual e requested_by = auth.uid(). */
@@ -133,7 +146,7 @@ export const createOutboundSearches = async (
   campaignId: string,
   combos: SearchCombo[],
 ): Promise<OutboundSearch[]> => {
-  const rows = combos.map(({ niche, region }) => ({
+  const rows = combos.map(({ niche, region, geo, depth, max_time_seconds, target_qty }) => ({
     company_id: companyId,
     campaign_id: campaignId,
     niche,
@@ -142,6 +155,11 @@ export const createOutboundSearches = async (
     origin: 'manual' as const,
     status: 'queued' as const,
     requested_by: userId,
+    lang: 'pt',
+    ...(depth ? { depth } : {}),
+    ...(max_time_seconds ? { max_time_seconds } : {}),
+    ...(target_qty ? { target_qty } : {}),
+    ...(geo ?? {}),
   }))
   const { data, error } = await veltzy().from('outbound_searches').insert(rows).select()
   if (error) throw error
