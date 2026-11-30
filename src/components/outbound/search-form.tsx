@@ -9,6 +9,11 @@ import { QTY_OPTIONS, QUICK_PROFILE, type Qty, type SearchFormValue } from '@/li
 import type { GeocodeState } from '@/hooks/use-geocode'
 import type { OutboundCampaign } from '@/types/outbound'
 
+// Input sem caixa própria dentro da caixa única O que/Onde: zera borda, fundo (input-clean tinge e troca no foco),
+// outline e ring do Input base. O destaque de foco fica no contêiner (focus-within).
+const BARE_INPUT =
+  'h-full rounded-none border-0 bg-transparent px-0 py-0 shadow-none outline-none focus:border-0 focus:bg-transparent focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0'
+
 interface SearchFormProps {
   value: SearchFormValue
   onChange: (patch: Partial<SearchFormValue>) => void
@@ -35,16 +40,16 @@ export const SearchForm = ({ value, onChange, geocode, campaigns, canSubmit, pen
 
   return (
     <div className="space-y-4">
-      <div className="divide-y rounded-lg border">
-        <label className="flex items-center gap-2 px-3">
+      <div className="divide-y overflow-hidden rounded-lg border bg-background focus-within:ring-1 focus-within:ring-ring">
+        <label className="flex h-11 items-center gap-2.5 px-3">
           <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
           <Input value={value.terms} onChange={(e) => onChange({ terms: e.target.value })} onKeyDown={onEnter}
-            placeholder="O que você procura?" className="border-0 px-0 shadow-none focus-visible:ring-0" aria-label="O que você procura?" />
+            placeholder="O que você procura?" className={BARE_INPUT} aria-label="O que você procura?" />
         </label>
-        <label className="flex items-center gap-2 px-3">
+        <label className="flex h-11 items-center gap-2.5 px-3">
           <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" />
           <Input value={value.location} onChange={(e) => onChange({ location: e.target.value })} onKeyDown={onEnter}
-            placeholder="Onde? Bairro, cidade" className="border-0 px-0 shadow-none focus-visible:ring-0" aria-label="Onde?" />
+            placeholder="Onde? Bairro, cidade" className={BARE_INPUT} aria-label="Onde?" />
           {geocode.loading && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />}
         </label>
       </div>
