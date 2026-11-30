@@ -31,6 +31,7 @@ const CampanhaFormPage = lazy(() => import('@/pages/campanha-form'))
 const CampanhaDetalhePage = lazy(() => import('@/pages/campanha-detalhe'))
 const CadenciasPage = lazy(() => import('@/pages/cadencias'))
 const ProspeccaoPage = lazy(() => import('@/pages/prospeccao'))
+const OutboundPage = lazy(() => import('@/pages/outbound'))
 const PrivacidadePage = lazy(() => import('@/pages/privacidade'))
 const TermosPage = lazy(() => import('@/pages/termos'))
 const NotFoundPage = lazy(() => import('@/pages/not-found'))
@@ -126,6 +127,8 @@ const App = () => {
                 <Route path="/automacoes" element={<ProtectedRoute requireRole={['admin', 'manager', 'super_admin']}><CadenciasPage /></ProtectedRoute>} />
                 {/* Gate de feature (prospect_groups_enabled) e na propria pagina via company.features. */}
                 <Route path="/prospeccao" element={<ProtectedRoute requireRole={['admin', 'super_admin']}><ProspeccaoPage /></ProtectedRoute>} />
+                {/* Prospecção ativa: gate de feature (outbound_enabled) na propria pagina via company.features. Escrita so admin (RLS). */}
+                <Route path="/prospeccao-ativa" element={<ProtectedRoute requireRole={['admin', 'manager', 'super_admin']}><OutboundPage /></ProtectedRoute>} />
                 {/* Alias legado: /cadencias → /automacoes (preserva links/bookmarks antigos). */}
                 <Route path="/cadencias" element={<Navigate to="/automacoes" replace />} />
                 <Route path="/admin" element={<ProtectedRoute requireRole={['admin', 'super_admin']}><AdminPage /></ProtectedRoute>} />
