@@ -1,0 +1,148 @@
+// Prospecção ativa (frente prospeccao-ia, Fase 1). Tabelas veltzy.outbound_* criadas
+// pelo Hub (SPEC em prospecta/specs/prospeccao-ia/SPEC.md). Tipos manuais, no padrão
+// de src/types/database.ts. Prefixo outbound_ porque prospect_* é do agente de grupos.
+
+export type OutboundCampaignMode = 'supervised' | 'auto'
+export type OutboundCampaignStatus = 'draft' | 'active' | 'paused' | 'archived'
+
+export interface OutboundCampaign {
+  id: string
+  company_id: string
+  name: string
+  niches: string[]
+  regions: string[]
+  icp: string | null
+  min_score: number
+  daily_search_limit: number
+  daily_company_limit: number
+  mode: OutboundCampaignMode
+  status: OutboundCampaignStatus
+  target_pipeline_id: string | null
+  /** profiles.id dos vendedores donos dos leads gerados (sem FK, uuid[]). */
+  owner_user_ids: string[]
+  created_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type OutboundCompanyStage =
+  | 'found'
+  | 'qualified'
+  | 'discarded'
+  | 'contact_found'
+  | 'no_contact'
+  | 'approved'
+  | 'contacted'
+  | 'replied'
+  | 'in_conversation'
+  | 'meeting_booked'
+  | 'lost'
+
+export interface OutboundAddress {
+  street?: string | null
+  city?: string | null
+  state?: string | null
+  postal_code?: string | null
+  full?: string | null
+  [key: string]: unknown
+}
+
+export interface OutboundCompany {
+  id: string
+  company_id: string
+  campaign_id: string
+  place_id: string
+  cnpj: string | null
+  domain: string | null
+  name: string
+  category: string | null
+  phone: string | null
+  website: string | null
+  address: OutboundAddress | null
+  rating: number | null
+  review_count: number | null
+  raw: Record<string, unknown> | null
+  site_excerpt: string | null
+  score: number | null
+  score_reason: string | null
+  fit_signals: string[] | null
+  stage: OutboundCompanyStage
+  lead_id: string | null
+  deal_id: string | null
+  discarded_reason: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type OutboundEmailStatus = 'unverified' | 'valid' | 'risky' | 'invalid'
+
+/** Fonte de cada campo do contato: { full_name: { source, at }, email: {...} }. */
+export type OutboundContactSources = Record<string, { source: string; at?: string | null }>
+
+export interface OutboundContact {
+  id: string
+  company_id: string
+  outbound_company_id: string
+  full_name: string | null
+  role: string | null
+  email: string | null
+  email_status: OutboundEmailStatus
+  phone: string | null
+  sources: OutboundContactSources | null
+  is_primary: boolean
+  deleted_at: string | null
+  anonymized_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface OutboundEvent {
+  id: number
+  company_id: string
+  campaign_id: string | null
+  outbound_company_id: string | null
+  type: string
+  payload: Record<string, unknown> | null
+  cost_usd: number
+  created_at: string
+}
+
+export interface OutboundApiToken {
+  id: string
+  company_id: string
+  label: string | null
+  last_used_at: string | null
+  revoked_at: string | null
+  created_at: string
+}
+
+/** Retorno de veltzy.outbound_funnel_counts(campaign_id, from, to). */
+export interface OutboundFunnelCounts {
+  found: number
+  qualified: number
+  contact_found: number
+  contacted: number
+  replied: number
+  in_conversation: number
+  meeting_booked: number
+  discarded: number
+  cost_usd: number
+}
+
+export interface OutboundCompanyWithContacts extends OutboundCompany {
+  contacts?: OutboundContact[]
+}
+
+export interface OutboundCampaignInput {
+  name: string
+  niches: string[]
+  regions: string[]
+  icp: string | null
+  min_score: number
+  daily_search_limit: number
+  daily_company_limit: number
+  mode: OutboundCampaignMode
+  status: OutboundCampaignStatus
+  target_pipeline_id: string | null
+  owner_user_ids: string[]
+}

@@ -1,0 +1,154 @@
+import { veltzy } from '@/lib/supabase'
+import type {
+  OutboundApiToken,
+  OutboundCampaign,
+  OutboundCampaignInput,
+  OutboundCompanyStage,
+  OutboundCompanyWithContacts,
+  OutboundFunnelCounts,
+} from '@/types/outbound'
+
+// Prospecção ativa (frente prospeccao-ia). Tabelas e RPCs criadas pelo Hub no schema veltzy.
+// Token, exclusão a pedido do titular e contagem do funil passam por RPC (SECURITY DEFINER),
+// nunca por escrita direta do client.
+
+export const getOutboundCampaigns = async (companyId: string): Promise<OutboundCampaign[]> => {
+  const { data, error } = await veltzy()
+    .from('outbound_campaigns')
+    .select('*')
+    .eq('company_id', companyId)
+    .neq('status', 'archived')
+    .order('created_at', { ascending: false })
+  if (error) throw error
+  return (data ?? []) as OutboundCampaign[]
+}
+
+export const createOutboundCampaign = async (
+  companyId: string,
+  createdBy: string | null,
+  input: OutboundCampaignInput,
+): Promise<OutboundCampaign> => {
+  const { data, error } = await veltzy()
+    .from('outbound_campaigns')
+    .insert({ ...input, company_id: companyId, created_by: createdBy })
+    .select()
+    .single()
+  if (error) throw error
+  return data as OutboundCampaign
+}
+
+export const updateOutboundCampaign = async (
+  companyId: string,
+  id: string,
+  input: Partial<OutboundCampaignInput>,
+): Promise<OutboundCampaign> => {
+  const { data, error } = await veltzy()
+    .from('outbound_campaigns')
+    .update(input)
+    .eq('company_id', companyId)
+    .eq('id', id)
+    .select()
+    .single()
+  if (error) throw error
+  return data as OutboundCampaign
+}
+
+export interface OutboundCompaniesFilter {
+  campaignId?: string
+  stages?: OutboundCompanyStage[]
+  from?: string
+  to?: string
+  limit?: number
+}
+
+export const getOutboundCompanies = async (
+  companyId: string,
+  filter: OutboundCompaniesFilter,
+): Promise<OutboundCompanyWithContacts[]> => {
+  let q = veltzy()
+    .from('outbound_companies')
+    .select('*, contacts:outbound_contacts(*)')
+    .eq('company_id', companyId)
+    .order('updated_at', { ascending: false })
+    .limit(filter.limit ?? 200)
+  if (filter.campaignId) q = q.eq('campaign_id', filter.campaignId)
+  if (filter.stages?.length) q = q.in('stage', filter.stages)
+  if (filter.from) q = q.gte('created_at', filter.from)
+  if (filter.to) q = q.lte('created_at', filter.to)
+  const { data, error } = await q
+  if (error) throw error
+  return (data ?? []) as OutboundCompanyWithContacts[]
+}
+
+export const discardOutboundCompany = async (
+  companyId: string,
+  id: string,
+  reason: string,
+): Promise<void> => {
+  const { error } = await veltzy()
+    .from('outbound_companies')
+    .update({ stage: 'discarded', discarded_reason: reason })
+    .eq('company_id', companyId)
+    .eq('id', id)
+  if (error) throw error
+}
+
+export const eraseOutboundContact = async (contactId: string): Promise<void> => {
+  const { error } = await veltzy().rpc('outbound_contact_erase', { p_contact_id: contactId })
+  if (error) throw error
+}
+
+const EMPTY_FUNNEL: OutboundFunnelCounts = {
+  found: 0,
+  qualified: 0,
+  contact_found: 0,
+  contacted: 0,
+  replied: 0,
+  in_conversation: 0,
+  meeting_booked: 0,
+  discarded: 0,
+  cost_usd: 0,
+}
+
+export const getOutboundFunnelCounts = async (
+  campaignId: string | null,
+  from: string,
+  to: string,
+): Promise<OutboundFunnelCounts> => {
+  const { data, error } = await veltzy().rpc('outbound_funnel_counts', {
+    p_campaign_id: campaignId,
+    p_from: from,
+    p_to: to,
+  })
+  if (error) throw error
+  // bigint/numeric podem chegar como string; normaliza para number.
+  const row = (Array.isArray(data) ? data[0] : data) as Record<string, unknown> | null
+  const counts = { ...EMPTY_FUNNEL }
+  for (const key of Object.keys(EMPTY_FUNNEL) as (keyof OutboundFunnelCounts)[]) {
+    const n = Number(row?.[key] ?? 0)
+    counts[key] = Number.isFinite(n) ? n : 0
+  }
+  return counts
+}
+
+export const getOutboundApiTokens = async (companyId: string): Promise<OutboundApiToken[]> => {
+  const { data, error } = await veltzy()
+    .from('outbound_api_tokens')
+    .select('id, company_id, label, last_used_at, revoked_at, created_at')
+    .eq('company_id', companyId)
+    .order('created_at', { ascending: false })
+  if (error) throw error
+  return (data ?? []) as OutboundApiToken[]
+}
+
+/** Devolve o token puro uma única vez (a RPC grava só o sha256). */
+export const createOutboundApiToken = async (label: string): Promise<string> => {
+  const { data, error } = await veltzy().rpc('outbound_token_create', { p_label: label })
+  if (error) throw error
+  return String(data)
+}
+
+export const revokeOutboundApiToken = async (id: string): Promise<void> => {
+  const { error } = await veltzy().rpc('outbound_token_revoke', { p_id: id })
+  if (error) throw error
+}

@@ -25,6 +25,8 @@ export interface CompanyFeatures {
   prospect_groups_enabled?: boolean
   /** Eventos (pagina de inscricao que vira negocio). Ligada pelo Hub. Ausente = false. */
   veltzy_events?: boolean
+  /** Prospecção ativa (Prospecta + IA qualifica e acha decisor). Ligada pelo Hub. Ausente = false. */
+  outbound_enabled?: boolean
 }
 
 // ---- mkt-ativo (disparo em massa / campanhas) ----
