@@ -5,6 +5,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction,
 } from '@/components/ui/alert-dialog'
 import { useEraseOutboundContact } from '@/hooks/use-outbound-companies'
+import { formatDay } from '@/lib/outbound-labels'
 import type { OutboundContact, OutboundEmailStatus } from '@/types/outbound'
 
 const emailStatusLabel: Record<OutboundEmailStatus, string> = {
@@ -17,7 +18,8 @@ const emailStatusLabel: Record<OutboundEmailStatus, string> = {
 const SourceTag = ({ contact, field }: { contact: OutboundContact; field: string }) => {
   const src = contact.sources?.[field]
   if (!src?.source) return null
-  return <span className="text-xs text-muted-foreground"> · fonte: {src.source}</span>
+  const when = src.at ? ` em ${formatDay(src.at)}` : ''
+  return <span className="text-xs text-muted-foreground"> · fonte: {src.source}{when}</span>
 }
 
 interface ContactCardProps {

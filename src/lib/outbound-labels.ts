@@ -1,4 +1,11 @@
-import type { OutboundCampaignStatus, OutboundCompanyStage, OutboundFunnelCounts } from '@/types/outbound'
+import type {
+  OutboundCampaignStatus,
+  OutboundCompanyStage,
+  OutboundCompanyWithContacts,
+  OutboundFunnelCounts,
+  OutboundSearch,
+  OutboundSearchStatus,
+} from '@/types/outbound'
 
 // Linguagem de negócio: nada de "ICP", "score", "pipeline" na tela.
 
@@ -54,3 +61,46 @@ export const PERIOD_OPTIONS = [
   { days: 30, label: 'Últimos 30 dias' },
   { days: 90, label: 'Últimos 90 dias' },
 ] as const
+
+export const searchStatusTone: Record<OutboundSearchStatus, string> = {
+  queued: 'bg-muted text-muted-foreground',
+  running: 'bg-primary/15 text-primary',
+  done: 'bg-secondary text-secondary-foreground',
+  failed: 'bg-destructive/15 text-destructive',
+  blocked: 'bg-accent text-accent-foreground',
+  canceled: 'bg-muted text-muted-foreground',
+}
+
+/** "Na fila", "Buscando", "Concluída: 18 encontradas, 12 novas"... */
+export const searchStatusText = (s: Pick<OutboundSearch, 'status' | 'places_found' | 'new_count'>): string => {
+  switch (s.status) {
+    case 'queued': return 'Na fila'
+    case 'running': return 'Buscando'
+    case 'done': {
+      const found = s.places_found ?? 0
+      const fresh = s.new_count ?? 0
+      return `Concluída: ${found} ${found === 1 ? 'encontrada' : 'encontradas'}, ${fresh} ${fresh === 1 ? 'nova' : 'novas'}`
+    }
+    case 'failed': return 'Falhou'
+    case 'blocked': return 'Pausada por segurança'
+    case 'canceled': return 'Cancelada'
+  }
+}
+
+export const formatDay = (iso: string): string =>
+  new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+
+export const formatDateTime = (iso: string): string =>
+  new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+
+/** "Campanha X · dentista em Campinas · 30/11". Sem busca = empresas anteriores ao registro de buscas. */
+export const companyOriginText = (c: Pick<OutboundCompanyWithContacts, 'campaign' | 'search'>): string => {
+  const parts = [c.campaign?.name ?? 'Campanha removida']
+  if (c.search) {
+    parts.push(c.search.query, formatDay(c.search.created_at))
+    if (c.search.origin === 'scheduled') parts.push('automática')
+  } else {
+    parts.push('busca de teste')
+  }
+  return parts.join(' · ')
+}

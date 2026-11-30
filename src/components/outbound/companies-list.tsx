@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Building2 } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useOutboundCompanies } from '@/hooks/use-outbound-companies'
-import { companyStageLabel } from '@/lib/outbound-labels'
+import { companyOriginText, companyStageLabel } from '@/lib/outbound-labels'
+import { SearchFilter, ALL_SEARCHES } from '@/components/outbound/search-filter'
 import { CompanyDossierSheet } from '@/components/outbound/company-dossier-sheet'
 import type { OutboundCompanyStage, OutboundCompanyWithContacts } from '@/types/outbound'
 
@@ -15,13 +16,23 @@ interface CompaniesListProps {
 }
 
 export const CompaniesList = ({ campaignId, stages, from, to, title }: CompaniesListProps) => {
-  const { data: companies, isLoading } = useOutboundCompanies({ campaignId: campaignId ?? undefined, stages, from, to })
+  const [searchId, setSearchId] = useState(ALL_SEARCHES)
+  const { data: companies, isLoading } = useOutboundCompanies({
+    campaignId: campaignId ?? undefined,
+    searchId: searchId === ALL_SEARCHES ? undefined : searchId,
+    stages,
+    from,
+    to,
+  })
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const selected = companies?.find((c) => c.id === selectedId) ?? null
 
   return (
     <div className="space-y-3">
-      <h2 className="text-base font-semibold">{title}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-base font-semibold">{title}{companies ? ` (${companies.length})` : ''}</h2>
+        <SearchFilter campaignId={campaignId} value={searchId} onChange={setSearchId} />
+      </div>
       {isLoading ? (
         <div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-14 w-full" />)}</div>
       ) : !companies?.length ? (
@@ -51,6 +62,7 @@ const CompanyRow = ({ company, onOpen }: { company: OutboundCompanyWithContacts;
           {[company.category, company.address?.city].filter(Boolean).join(' · ') || 'Sem categoria'}
           {primary?.full_name ? ` · ${primary.full_name}${primary.role ? ` (${primary.role})` : ''}` : ''}
         </p>
+        <p className="truncate text-xs text-muted-foreground">{companyOriginText(company)}</p>
       </div>
       <span className="hidden text-sm text-muted-foreground sm:inline">{companyStageLabel[company.stage]}</span>
       <span className="w-12 text-right text-lg font-semibold tabular-nums">{company.score ?? '–'}</span>
