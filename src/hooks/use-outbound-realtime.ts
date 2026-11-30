@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/stores/auth.store'
 
-const OUTBOUND_QUERY_KEYS = ['outbound-funnel', 'outbound-companies'] as const
+const OUTBOUND_QUERY_KEYS = ['outbound-funnel', 'outbound-companies', 'outbound-searches'] as const
 const DEBOUNCE_MS = 1_000
 
 /**
@@ -31,6 +31,8 @@ export const useOutboundRealtime = () => {
       .on('postgres_changes', { event: 'INSERT', schema: 'veltzy', table: 'outbound_companies', filter }, scheduleInvalidate)
       .on('postgres_changes', { event: 'UPDATE', schema: 'veltzy', table: 'outbound_companies', filter }, scheduleInvalidate)
       .on('postgres_changes', { event: 'INSERT', schema: 'veltzy', table: 'outbound_events', filter }, scheduleInvalidate)
+      .on('postgres_changes', { event: 'INSERT', schema: 'veltzy', table: 'outbound_searches', filter }, scheduleInvalidate)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'veltzy', table: 'outbound_searches', filter }, scheduleInvalidate)
       .subscribe((status) => {
         if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
           console.warn(`[Outbound Realtime] ${status}`)

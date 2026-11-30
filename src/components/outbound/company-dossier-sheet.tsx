@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { ExternalLink, MapPin, Ban } from 'lucide-react'
+import { ExternalLink, MapPin, Ban, Phone } from 'lucide-react'
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
 import { useDiscardOutboundCompany } from '@/hooks/use-outbound-companies'
-import { companyStageLabel } from '@/lib/outbound-labels'
+import { companyOriginText, companyStageLabel } from '@/lib/outbound-labels'
 import { useRoles } from '@/hooks/use-roles'
 import { ContactCard } from '@/components/outbound/contact-card'
 import type { OutboundCompanyWithContacts } from '@/types/outbound'
@@ -47,7 +47,17 @@ export const CompanyDossierSheet = ({ company, onClose }: CompanyDossierSheetPro
           <Button variant="outline" size="sm" asChild>
             <a href={mapsUrl(company.place_id)} target="_blank" rel="noreferrer"><MapPin className="mr-1.5 h-4 w-4" /> Google Maps</a>
           </Button>
+          {company.phone && (
+            <Button variant="outline" size="sm" asChild>
+              <a href={`tel:${company.phone.replace(/[^\d+]/g, '')}`}><Phone className="mr-1.5 h-4 w-4" /> {company.phone}</a>
+            </Button>
+          )}
         </div>
+
+        <section className="space-y-0.5">
+          <p className="text-xs text-muted-foreground">Origem</p>
+          <p className="text-sm">{companyOriginText(company)}</p>
+        </section>
 
         <section className="space-y-1">
           <p className="text-xs text-muted-foreground">Nota</p>

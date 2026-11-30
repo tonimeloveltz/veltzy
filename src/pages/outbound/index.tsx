@@ -8,6 +8,7 @@ import { useOutboundRealtime } from '@/hooks/use-outbound-realtime'
 import { FunnelFilters } from '@/components/outbound/funnel-filters'
 import { FunnelPanel } from '@/components/outbound/funnel-panel'
 import { CompaniesList } from '@/components/outbound/companies-list'
+import { SearchesBlock } from '@/components/outbound/searches-block'
 import { CampaignsList } from '@/components/outbound/campaigns-list'
 import { ApiTokensCard } from '@/components/outbound/api-tokens-card'
 import { ALL_CAMPAIGNS, FUNNEL_COLUMNS, type FunnelColumn } from '@/lib/outbound-labels'
@@ -56,7 +57,9 @@ const OutboundPage = () => {
         <TabsContent value="funil" className="space-y-6 pt-4">
           <FunnelFilters campaignId={campaignId} onCampaignChange={setCampaignId} periodDays={periodDays} onPeriodChange={setPeriodDays} />
           <FunnelPanel campaignId={selectedCampaign} from={from} to={to} selected={column.key} onSelect={setColumn} />
-          <CompaniesList campaignId={selectedCampaign} stages={column.stages} from={from} to={to} title={column.label} />
+          <SearchesBlock key={`searches-${campaignId}`} campaignId={selectedCampaign ?? undefined} limit={5} title="Buscas recentes" />
+          {/* key reinicia o filtro por busca ao trocar de campanha. */}
+          <CompaniesList key={`companies-${campaignId}`} campaignId={selectedCampaign} stages={column.stages} from={from} to={to} title={column.label} />
         </TabsContent>
         <TabsContent value="campanhas" className="pt-4">
           <CampaignsList />
