@@ -11,6 +11,8 @@ export interface QuickSearchInput {
   /** Campanha (perfil de cliente) existente; ausente = cria uma campanha na hora com `icp`. */
   campaignId?: string
   icp?: string
+  /** Com campanha existente: o texto do perfil foi editado e deve ser salvo nela antes da busca. */
+  icpChanged?: boolean
   geo?: outboundService.SearchGeo | null
   depth: number
   maxTimeSeconds: number
@@ -42,7 +44,7 @@ export const useOutboundQuickSearch = () => {
       let campaignId = input.campaignId
       if (!campaignId) {
         const campaign = await outboundService.createOutboundCampaign(companyId!, profileId ?? null, {
-          name: `${niches.join(', ')} · ${input.region.split(',')[0].trim()}`,
+          name: `${niches.join(', ')} em ${input.region.split(',')[0].trim()}`,
           niches,
           regions: [input.region],
           icp: input.icp?.trim() || null,
@@ -55,6 +57,8 @@ export const useOutboundQuickSearch = () => {
           owner_user_ids: [],
         })
         campaignId = campaign.id
+      } else if (input.icpChanged && input.icp?.trim()) {
+        await outboundService.updateOutboundCampaignIcp(companyId!, campaignId, input.icp.trim())
       }
       return outboundService.createOutboundSearches(
         companyId!,
