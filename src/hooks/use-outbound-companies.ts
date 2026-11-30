@@ -3,12 +3,12 @@ import { toast } from 'sonner'
 import { useAuthStore } from '@/stores/auth.store'
 import * as outboundService from '@/services/outbound.service'
 
-export const useOutboundCompanies = (filter: outboundService.OutboundCompaniesFilter) => {
+export const useOutboundCompanies = (filter: outboundService.OutboundCompaniesFilter, enabled = true) => {
   const companyId = useAuthStore((s) => s.company?.id)
   return useQuery({
     queryKey: ['outbound-companies', companyId, filter],
     queryFn: () => outboundService.getOutboundCompanies(companyId!, filter),
-    enabled: !!companyId,
+    enabled: !!companyId && enabled,
     staleTime: 10_000,
   })
 }
