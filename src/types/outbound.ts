@@ -69,6 +69,8 @@ export interface OutboundCompany {
   stage: OutboundCompanyStage
   lead_id: string | null
   deal_id: string | null
+  /** Busca que trouxe a empresa (Fase 1.5). null = empresas anteriores ("busca de teste"). */
+  search_id: string | null
   discarded_reason: string | null
   created_at: string
   updated_at: string
@@ -129,8 +131,39 @@ export interface OutboundFunnelCounts {
   cost_usd: number
 }
 
+export type OutboundSearchOrigin = 'manual' | 'scheduled'
+export type OutboundSearchStatus = 'queued' | 'running' | 'done' | 'failed' | 'blocked' | 'canceled'
+
+/** veltzy.outbound_searches: cada busca no Prospecta (manual pelo Veltzy ou agendada pelo motor). */
+export interface OutboundSearch {
+  id: string
+  company_id: string
+  campaign_id: string
+  niche: string
+  region: string
+  query: string
+  origin: OutboundSearchOrigin
+  status: OutboundSearchStatus
+  /** auth.users.id de quem pediu (null na agendada). */
+  requested_by: string | null
+  prospecta_job_id: string | null
+  places_found: number | null
+  new_count: number | null
+  duplicate_count: number | null
+  error: string | null
+  queued_at: string | null
+  started_at: string | null
+  finished_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type OutboundSearchSummary = Pick<OutboundSearch, 'id' | 'query' | 'niche' | 'region' | 'origin' | 'created_at'>
+
 export interface OutboundCompanyWithContacts extends OutboundCompany {
   contacts?: OutboundContact[]
+  search?: OutboundSearchSummary | null
+  campaign?: Pick<OutboundCampaign, 'id' | 'name'> | null
 }
 
 export interface OutboundCampaignInput {

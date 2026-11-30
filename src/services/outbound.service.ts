@@ -6,6 +6,7 @@ import type {
   OutboundCompanyStage,
   OutboundCompanyWithContacts,
   OutboundFunnelCounts,
+  OutboundSearch,
 } from '@/types/outbound'
 
 // Prospecção ativa (frente prospeccao-ia). Tabelas e RPCs criadas pelo Hub no schema veltzy.
@@ -55,6 +56,8 @@ export const updateOutboundCampaign = async (
 
 export interface OutboundCompaniesFilter {
   campaignId?: string
+  /** id da busca; NO_SEARCH filtra as empresas sem busca (anteriores à Fase 1.5). */
+  searchId?: string
   stages?: OutboundCompanyStage[]
   from?: string
   to?: string
@@ -67,17 +70,93 @@ export const getOutboundCompanies = async (
 ): Promise<OutboundCompanyWithContacts[]> => {
   let q = veltzy()
     .from('outbound_companies')
-    .select('*, contacts:outbound_contacts(*)')
+    .select('*, contacts:outbound_contacts(*), search:outbound_searches(id, query, niche, region, origin, created_at), campaign:outbound_campaigns(id, name)')
     .eq('company_id', companyId)
     .order('updated_at', { ascending: false })
     .limit(filter.limit ?? 200)
   if (filter.campaignId) q = q.eq('campaign_id', filter.campaignId)
+  if (filter.searchId === NO_SEARCH) q = q.is('search_id', null)
+  else if (filter.searchId) q = q.eq('search_id', filter.searchId)
   if (filter.stages?.length) q = q.in('stage', filter.stages)
   if (filter.from) q = q.gte('created_at', filter.from)
   if (filter.to) q = q.lte('created_at', filter.to)
   const { data, error } = await q
   if (error) throw error
   return (data ?? []) as OutboundCompanyWithContacts[]
+}
+
+export const NO_SEARCH = 'none'
+
+/** Máximo de buscas manuais abertas (queued|running) por empresa; o Hub reforça no banco. */
+export const MAX_OPEN_SEARCHES = 3
+
+export interface OutboundSearchesFilter {
+  campaignId?: string
+  limit?: number
+}
+
+export const getOutboundSearches = async (
+  companyId: string,
+  filter: OutboundSearchesFilter,
+): Promise<OutboundSearch[]> => {
+  let q = veltzy()
+    .from('outbound_searches')
+    .select('*')
+    .eq('company_id', companyId)
+    .order('created_at', { ascending: false })
+    .limit(filter.limit ?? 20)
+  if (filter.campaignId) q = q.eq('campaign_id', filter.campaignId)
+  const { data, error } = await q
+  if (error) throw error
+  return (data ?? []) as OutboundSearch[]
+}
+
+export const countOpenOutboundSearches = async (companyId: string): Promise<number> => {
+  const { count, error } = await veltzy()
+    .from('outbound_searches')
+    .select('id', { count: 'exact', head: true })
+    .eq('company_id', companyId)
+    .in('status', ['queued', 'running'])
+  if (error) throw error
+  return count ?? 0
+}
+
+export interface SearchCombo {
+  niche: string
+  region: string
+}
+
+/** Enfileira buscas manuais. RLS exige status queued, origin manual e requested_by = auth.uid(). */
+export const createOutboundSearches = async (
+  companyId: string,
+  userId: string,
+  campaignId: string,
+  combos: SearchCombo[],
+): Promise<OutboundSearch[]> => {
+  const rows = combos.map(({ niche, region }) => ({
+    company_id: companyId,
+    campaign_id: campaignId,
+    niche,
+    region,
+    query: `${niche} em ${region}`,
+    origin: 'manual' as const,
+    status: 'queued' as const,
+    requested_by: userId,
+  }))
+  const { data, error } = await veltzy().from('outbound_searches').insert(rows).select()
+  if (error) throw error
+  return (data ?? []) as OutboundSearch[]
+}
+
+/** Só queued → canceled (RLS). Busca já em andamento não cancela. */
+export const cancelOutboundSearch = async (companyId: string, id: string): Promise<void> => {
+  const { error } = await veltzy()
+    .from('outbound_searches')
+    .update({ status: 'canceled' })
+    .eq('company_id', companyId)
+    .eq('id', id)
+    .eq('status', 'queued')
+  if (error) throw error
 }
 
 export const discardOutboundCompany = async (

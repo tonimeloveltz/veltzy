@@ -1,20 +1,13 @@
 import { useState } from 'react'
-import { Plus, Search, Pencil } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { Plus, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useOutboundCampaigns } from '@/hooks/use-outbound-campaigns'
 import { useRoles } from '@/hooks/use-roles'
-import { campaignStatusLabel } from '@/lib/outbound-labels'
 import { CampaignFormDialog } from '@/components/outbound/campaign-form-dialog'
-import type { OutboundCampaign, OutboundCampaignStatus } from '@/types/outbound'
-
-const statusTone: Record<OutboundCampaignStatus, string> = {
-  draft: 'bg-muted text-muted-foreground',
-  active: 'bg-primary/15 text-primary',
-  paused: 'bg-accent text-accent-foreground',
-  archived: 'bg-muted text-muted-foreground',
-}
+import { CampaignRow } from '@/components/outbound/campaign-row'
+import { SearchRequestDialog } from '@/components/outbound/search-request-dialog'
+import type { OutboundCampaign } from '@/types/outbound'
 
 export const CampaignsList = () => {
   const { data: campaigns, isLoading } = useOutboundCampaigns()
@@ -22,6 +15,7 @@ export const CampaignsList = () => {
   const { isAdmin } = useRoles()
   const [editing, setEditing] = useState<OutboundCampaign | null>(null)
   const [open, setOpen] = useState(false)
+  const [searching, setSearching] = useState<OutboundCampaign | null>(null)
 
   const openForm = (c: OutboundCampaign | null) => {
     setEditing(c)
@@ -49,29 +43,13 @@ export const CampaignsList = () => {
       ) : (
         <div className="divide-y rounded-lg border">
           {campaigns.map((c) => (
-            <div key={c.id} className="flex items-center justify-between gap-4 p-4">
-              <div className="min-w-0 space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="truncate font-medium">{c.name}</span>
-                  <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium', statusTone[c.status])}>
-                    {campaignStatusLabel[c.status]}
-                  </span>
-                </div>
-                <p className="truncate text-sm text-muted-foreground">
-                  {c.niches.join(', ')} · {c.regions.join(', ')} · nota mínima {c.min_score}
-                </p>
-              </div>
-              {isAdmin && (
-                <Button variant="ghost" size="sm" onClick={() => openForm(c)}>
-                  <Pencil className="mr-1.5 h-4 w-4" /> Editar
-                </Button>
-              )}
-            </div>
+            <CampaignRow key={c.id} campaign={c} isAdmin={isAdmin} onEdit={() => openForm(c)} onSearch={() => setSearching(c)} />
           ))}
         </div>
       )}
 
       <CampaignFormDialog open={open} onClose={() => setOpen(false)} campaign={editing} />
+      <SearchRequestDialog key={searching?.id ?? 'none'} campaign={searching} onClose={() => setSearching(null)} />
     </div>
   )
 }
