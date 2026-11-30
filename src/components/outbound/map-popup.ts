@@ -1,4 +1,4 @@
-import { companySituation, situationLabel } from '@/lib/outbound-search-progress'
+import { situationLabel, type CompanySituation } from '@/lib/outbound-search-progress'
 import { digits, domainOf, formatRating, placeOf, whatsappOf } from '@/lib/outbound-place'
 import type { OutboundCompanyWithContacts } from '@/types/outbound'
 
@@ -21,7 +21,11 @@ const link = (href: string, text: string, external = true): HTMLAnchorElement =>
   return a
 }
 
-export const buildCompanyPopup = (c: OutboundCompanyWithContacts, onOpen: (id: string) => void): HTMLElement => {
+export const buildCompanyPopup = (
+  c: OutboundCompanyWithContacts,
+  situation: CompanySituation,
+  onOpen: (id: string) => void,
+): HTMLElement => {
   const p = placeOf(c)
   const root = el('div', 'w-60 space-y-1.5 text-sm')
   root.append(el('div', 'font-semibold leading-tight', c.name))
@@ -30,7 +34,7 @@ export const buildCompanyPopup = (c: OutboundCompanyWithContacts, onOpen: (id: s
 
   const score = el('div', 'flex items-center gap-2 text-xs')
   score.append(el('span', 'font-semibold', c.score !== null ? `Nota ${c.score}` : 'Sem nota ainda'))
-  score.append(el('span', 'text-muted-foreground', situationLabel[companySituation(c)]))
+  score.append(el('span', 'text-muted-foreground', situationLabel[situation]))
   if (p.googleRating) score.append(el('span', 'text-muted-foreground', `★ ${formatRating(p.googleRating)} no Google`))
   root.append(score)
 

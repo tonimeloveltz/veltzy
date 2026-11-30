@@ -7,11 +7,17 @@ import type {
   OutboundCompanyWithContacts,
   OutboundFunnelCounts,
   OutboundSearch,
+  OutboundSearchCompany,
 } from '@/types/outbound'
 
 // Prospecção ativa (frente prospeccao-ia). Tabelas e RPCs criadas pelo Hub no schema veltzy.
 // Token, exclusão a pedido do titular e contagem do funil passam por RPC (SECURITY DEFINER),
 // nunca por escrita direta do client.
+
+// FK explícita no embed da busca: com outbound_search_results (junção empresa↔busca) o PostgREST
+// enxerga dois caminhos companies→searches e recusa o embed sem a dica (PGRST201).
+const COMPANY_EMBED =
+  '*, contacts:outbound_contacts(*), search:outbound_searches!outbound_companies_search_id_fkey(id, query, niche, region, origin, created_at), campaign:outbound_campaigns(id, name)'
 
 export const getOutboundCampaigns = async (companyId: string): Promise<OutboundCampaign[]> => {
   const { data, error } = await veltzy()
@@ -70,7 +76,7 @@ export const getOutboundCompanies = async (
 ): Promise<OutboundCompanyWithContacts[]> => {
   let q = veltzy()
     .from('outbound_companies')
-    .select('*, contacts:outbound_contacts(*), search:outbound_searches(id, query, niche, region, origin, created_at), campaign:outbound_campaigns(id, name)')
+    .select(COMPANY_EMBED)
     .eq('company_id', companyId)
     .order('updated_at', { ascending: false })
     .limit(filter.limit ?? 200)
@@ -103,6 +109,7 @@ export const getOutboundSearches = async (
     .from('outbound_searches')
     .select('*')
     .eq('company_id', companyId)
+    .is('hidden_at', null)
     .order('created_at', { ascending: false })
     .limit(filter.limit ?? 20)
   if (filter.campaignId) q = q.eq('campaign_id', filter.campaignId)
@@ -116,7 +123,7 @@ export const countOpenOutboundSearches = async (companyId: string): Promise<numb
     .from('outbound_searches')
     .select('id', { count: 'exact', head: true })
     .eq('company_id', companyId)
-    .in('status', ['queued', 'running'])
+    .in('status', ['queued', 'running', 'stopping'])
   if (error) throw error
   return count ?? 0
 }
@@ -174,6 +181,59 @@ export const cancelOutboundSearch = async (companyId: string, id: string): Promi
     .eq('company_id', companyId)
     .eq('id', id)
     .eq('status', 'queued')
+  if (error) throw error
+}
+
+/** Admin pede para parar uma busca em andamento (running → stopping); o motor grava o parcial e marca stopped. */
+export const stopOutboundSearch = async (companyId: string, id: string): Promise<void> => {
+  const { error } = await veltzy()
+    .from('outbound_searches')
+    .update({ status: 'stopping' })
+    .eq('company_id', companyId)
+    .eq('id', id)
+    .eq('status', 'running')
+  if (error) throw error
+}
+
+/** Some de "Suas buscas" (hidden_at); empresas e histórico continuam. */
+export const hideOutboundSearch = async (companyId: string, id: string): Promise<void> => {
+  const { error } = await veltzy()
+    .from('outbound_searches')
+    .update({ hidden_at: new Date().toISOString() })
+    .eq('company_id', companyId)
+    .eq('id', id)
+  if (error) throw error
+}
+
+/** Mesmos parâmetros de uma busca anterior (texto + modo geo). */
+export const comboFromSearch = (s: OutboundSearch): SearchCombo => ({
+  niche: s.niche,
+  region: s.region,
+  geo: s.lat != null && s.lon != null && s.radius_m && s.zoom
+    ? { location_label: s.location_label ?? null, lat: s.lat, lon: s.lon, radius_m: s.radius_m, zoom: s.zoom }
+    : null,
+  depth: s.depth ?? undefined,
+  max_time_seconds: s.max_time_seconds ?? undefined,
+  target_qty: s.target_qty ?? undefined,
+})
+
+/** Empresas de uma busca pelo vínculo outbound_search_results: inclui as já conhecidas (is_new=false). */
+export const getSearchCompanies = async (companyId: string, searchId: string): Promise<OutboundSearchCompany[]> => {
+  const { data, error } = await veltzy()
+    .from('outbound_search_results')
+    .select(`is_new, company:outbound_companies(${COMPANY_EMBED})`)
+    .eq('company_id', companyId)
+    .eq('search_id', searchId)
+    .limit(1000)
+  if (error) throw error
+  type Row = { is_new: boolean; company: OutboundCompanyWithContacts | null }
+  return ((data ?? []) as unknown as Row[])
+    .filter((r) => r.company)
+    .map((r) => ({ ...(r.company as OutboundCompanyWithContacts), is_new: r.is_new }))
+}
+
+export const updateOutboundCampaignIcp = async (companyId: string, id: string, icp: string): Promise<void> => {
+  const { error } = await veltzy().from('outbound_campaigns').update({ icp }).eq('company_id', companyId).eq('id', id)
   if (error) throw error
 }
 

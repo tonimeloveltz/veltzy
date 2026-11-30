@@ -135,7 +135,8 @@ export interface OutboundFunnelCounts {
 }
 
 export type OutboundSearchOrigin = 'manual' | 'scheduled'
-export type OutboundSearchStatus = 'queued' | 'running' | 'done' | 'failed' | 'blocked' | 'canceled'
+export type OutboundSearchStatus =
+  | 'queued' | 'running' | 'stopping' | 'stopped' | 'done' | 'failed' | 'blocked' | 'canceled'
 
 /** veltzy.outbound_searches: cada busca no Prospecta (manual pelo Veltzy ou agendada pelo motor). */
 export interface OutboundSearch {
@@ -164,6 +165,10 @@ export interface OutboundSearch {
   max_time_seconds?: number | null
   lang?: string | null
   target_qty?: number | null
+  /** Encontradas que já eram contatos no CRM (sem empresa criada). Fase 1.5d. */
+  lead_count?: number | null
+  /** Removida da lista "Suas buscas" pelo admin. */
+  hidden_at?: string | null
   queued_at: string | null
   started_at: string | null
   finished_at: string | null
@@ -177,6 +182,11 @@ export interface OutboundCompanyWithContacts extends OutboundCompany {
   contacts?: OutboundContact[]
   search?: OutboundSearchSummary | null
   campaign?: Pick<OutboundCampaign, 'id' | 'name'> | null
+}
+
+/** Empresa no contexto de uma busca (via outbound_search_results). is_new=false = já existia no tenant. */
+export interface OutboundSearchCompany extends OutboundCompanyWithContacts {
+  is_new: boolean
 }
 
 export interface OutboundCampaignInput {

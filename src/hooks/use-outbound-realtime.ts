@@ -33,6 +33,7 @@ export const useOutboundRealtime = () => {
       .on('postgres_changes', { event: 'INSERT', schema: 'veltzy', table: 'outbound_events', filter }, scheduleInvalidate)
       .on('postgres_changes', { event: 'INSERT', schema: 'veltzy', table: 'outbound_searches', filter }, scheduleInvalidate)
       .on('postgres_changes', { event: 'UPDATE', schema: 'veltzy', table: 'outbound_searches', filter }, scheduleInvalidate)
+      .on('postgres_changes', { event: 'INSERT', schema: 'veltzy', table: 'outbound_search_results', filter }, scheduleInvalidate)
       .subscribe((status) => {
         if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
           console.warn(`[Outbound Realtime] ${status}`)

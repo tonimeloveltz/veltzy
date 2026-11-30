@@ -60,3 +60,19 @@ export const useGeocode = (text: string, delay = 650): GeocodeState => {
   const fresh = result.query === query
   return { geo: fresh ? result.geo : null, loading: !fresh, notFound: fresh && result.notFound }
 }
+
+/** Geocoding reverso (Nominatim) para o rótulo do ponto clicado no mapa. Sem resposta: coordenadas. */
+export const reverseGeocode = async (lat: number, lon: number): Promise<string> => {
+  const fallback = `${lat.toFixed(4)}, ${lon.toFixed(4)}`
+  try {
+    const url = `https://nominatim.openstreetmap.org/reverse?format=json&zoom=16&accept-language=pt-BR&lat=${lat}&lon=${lon}`
+    const res = (await (await fetch(url)).json()) as { display_name?: string; address?: Record<string, string> }
+    const a = res.address ?? {}
+    const parts = [a.suburb ?? a.neighbourhood ?? a.quarter ?? a.road, a.city ?? a.town ?? a.village ?? a.municipality, a.state]
+      .filter((p): p is string => !!p)
+    if (parts.length) return parts.slice(0, 3).join(', ')
+    return res.display_name?.split(',').map((p) => p.trim()).slice(0, 3).join(', ') || fallback
+  } catch {
+    return fallback
+  }
+}
