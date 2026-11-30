@@ -21,7 +21,10 @@ export interface SearchFormValue {
   radiusKm: number
   /** id da campanha (perfil de cliente) ou QUICK_PROFILE. */
   profile: string
+  /** Texto "o que é um bom cliente" do perfil escolhido (editável). */
   icp: string
+  /** Centro escolhido no mapa (clique/arraste); tem prioridade sobre o texto do campo Onde. */
+  pinned: { lat: number; lon: number; label: string } | null
 }
 
 export const zoomForKm = (km: number): number => (km <= 1.5 ? 16 : km <= 3 ? 15 : km <= 7 ? 14 : km <= 15 ? 13 : 12)

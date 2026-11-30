@@ -4,63 +4,63 @@ import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { companySituation, situationLabel, type CompanySituation } from '@/lib/outbound-search-progress'
+import { countSituations, situationBadge, situationLabel, type CompanySituation } from '@/lib/outbound-search-progress'
 import { domainOf, formatRating, placeOf, siteKindOf, whatsappOf } from '@/lib/outbound-place'
 import { downloadCompaniesCsv } from '@/lib/outbound-export'
 import { formatDateTime } from '@/lib/outbound-labels'
+import { SituationLegend } from '@/components/outbound/situation-legend'
+import type { MapItem } from '@/components/outbound/search-map'
 import type { OutboundCompanyWithContacts, OutboundSearch } from '@/types/outbound'
 
-type Filter = 'all' | 'nosite' | 'social' | 'whats' | 'email' | 'good' | 'discarded'
+type Filter = 'all' | 'nosite' | 'social' | 'whats' | 'email'
 const FILTERS: { key: Filter; label: string }[] = [
   { key: 'all', label: 'Todas' },
   { key: 'nosite', label: 'Sem site' },
   { key: 'social', label: 'Só rede social' },
   { key: 'whats', label: 'WhatsApp' },
   { key: 'email', label: 'Com e-mail' },
-  { key: 'good', label: 'Boas' },
-  { key: 'discarded', label: 'Descartadas' },
 ]
-
-const situationTone: Record<CompanySituation, string> = {
-  analyzing: 'bg-muted text-muted-foreground',
-  good: 'bg-primary/15 text-primary',
-  discarded: 'bg-destructive/10 text-destructive',
-}
 
 const emailOf = (c: OutboundCompanyWithContacts) =>
   c.contacts?.find((x) => x.email && !x.deleted_at)?.email ?? placeOf(c).emails[0] ?? null
 
-/** "Todas" esconde as descartadas; elas têm filtro próprio. */
+/** Filtros de contato/site (os de situação vêm da legenda, compartilhada com o mapa). */
 const matches = (c: OutboundCompanyWithContacts, f: Filter): boolean => {
-  const s = companySituation(c)
-  if (f === 'discarded') return s === 'discarded'
-  if (s === 'discarded') return false
   if (f === 'nosite') return siteKindOf(c.website) === 'none'
   if (f === 'social') return siteKindOf(c.website) === 'social'
   if (f === 'whats') return !!whatsappOf(c.phone)
   if (f === 'email') return !!emailOf(c)
-  if (f === 'good') return s === 'good'
   return true
 }
 
 interface ResultsBoardProps {
   search: OutboundSearch | null
-  companies: OutboundCompanyWithContacts[]
+  /** Todas as empresas da busca (com situação), para a legenda contar. */
+  allItems: MapItem[]
+  situation: CompanySituation | null
+  onSituation: (s: CompanySituation | null) => void
   onOpenDossier: (id: string) => void
   onShowOnMap: (id: string) => void
 }
 
-export const ResultsBoard = ({ search, companies, onOpenDossier, onShowOnMap }: ResultsBoardProps) => {
+export const ResultsBoard = ({ search, allItems, situation, onSituation, onOpenDossier, onShowOnMap }: ResultsBoardProps) => {
   const [filter, setFilter] = useState<Filter>('all')
   const [text, setText] = useState('')
 
+  const companies = useMemo(() => allItems.map((i) => i.company), [allItems])
   const rows = useMemo(() => {
     const t = text.trim().toLowerCase()
-    return companies
-      .filter((c) => matches(c, filter))
-      .filter((c) => !t || `${c.name} ${placeOf(c).borough ?? ''} ${c.category ?? ''}`.toLowerCase().includes(t))
-      .sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || a.name.localeCompare(b.name))
-  }, [companies, filter, text])
+    return allItems
+      .filter((i) => !situation || i.situation === situation)
+      .filter((i) => matches(i.company, filter))
+      .filter((i) => !t || `${i.company.name} ${placeOf(i.company).borough ?? ''} ${i.company.category ?? ''}`.toLowerCase().includes(t))
+      .sort((a, b) => (b.company.score ?? -1) - (a.company.score ?? -1) || a.company.name.localeCompare(b.company.name))
+  }, [allItems, situation, filter, text])
+  const counts = useMemo(() => {
+    const c = countSituations([])
+    for (const i of allItems) c[i.situation] += 1
+    return c
+  }, [allItems])
 
   if (!search) {
     return <p className="p-8 text-center text-sm text-muted-foreground">Escolha uma busca em <b>Suas buscas</b> pra ver as empresas aqui.</p>
@@ -69,14 +69,14 @@ export const ResultsBoard = ({ search, companies, onOpenDossier, onShowOnMap }: 
   const count = (pred: (c: OutboundCompanyWithContacts) => boolean) => companies.filter(pred).length
   const stats: [number, string][] = [
     [companies.length, 'Empresas'],
-    [count((c) => companySituation(c) === 'good'), 'Boas'],
+    [counts.good, 'Boas'],
     [count((c) => !!whatsappOf(c.phone)), 'Com WhatsApp'],
     [count((c) => siteKindOf(c.website) === 'none'), 'Sem site'],
     [count((c) => siteKindOf(c.website) === 'social'), 'Só rede social'],
   ]
 
   const copyPhones = async () => {
-    const phones = rows.map((c) => c.phone).filter(Boolean)
+    const phones = rows.map((i) => i.company.phone).filter(Boolean)
     if (!phones.length) return
     try {
       await navigator.clipboard.writeText(phones.join('\n'))
@@ -110,6 +110,8 @@ export const ResultsBoard = ({ search, companies, onOpenDossier, onShowOnMap }: 
         ))}
       </div>
 
+      <SituationLegend counts={counts} active={situation} onToggle={onSituation} />
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1.5">
           {FILTERS.map((f) => (
@@ -139,7 +141,9 @@ export const ResultsBoard = ({ search, companies, onOpenDossier, onShowOnMap }: 
               <tr><td colSpan={9} className="p-6 text-center text-muted-foreground">
                 {companies.length ? 'Nenhuma empresa nesse filtro.' : 'As empresas aparecem aqui conforme a busca anda.'}
               </td></tr>
-            ) : rows.map((c) => <BoardRow key={c.id} c={c} onOpen={() => onOpenDossier(c.id)} onMap={() => onShowOnMap(c.id)} />)}
+            ) : rows.map(({ company: c, situation: sit }) => (
+              <BoardRow key={c.id} c={c} situation={sit} onOpen={() => onOpenDossier(c.id)} onMap={() => onShowOnMap(c.id)} />
+            ))}
           </tbody>
         </table>
       </div>
@@ -149,9 +153,15 @@ export const ResultsBoard = ({ search, companies, onOpenDossier, onShowOnMap }: 
 
 const stop = (e: React.MouseEvent) => e.stopPropagation()
 
-const BoardRow = ({ c, onOpen, onMap }: { c: OutboundCompanyWithContacts; onOpen: () => void; onMap: () => void }) => {
+interface BoardRowProps {
+  c: OutboundCompanyWithContacts
+  situation: CompanySituation
+  onOpen: () => void
+  onMap: () => void
+}
+
+const BoardRow = ({ c, situation, onOpen, onMap }: BoardRowProps) => {
   const p = placeOf(c)
-  const situation = companySituation(c)
   const kind = siteKindOf(c.website)
   const wa = whatsappOf(c.phone)
   const primary = c.contacts?.find((x) => x.is_primary && !x.deleted_at) ?? c.contacts?.find((x) => !x.deleted_at)
@@ -166,7 +176,7 @@ const BoardRow = ({ c, onOpen, onMap }: { c: OutboundCompanyWithContacts; onOpen
         {p.googleRating ? <>★ {formatRating(p.googleRating)} <span className="text-xs text-muted-foreground">({(p.googleReviews ?? 0).toLocaleString('pt-BR')})</span></> : ''}
       </td>
       <td className="px-3 py-2 text-right font-semibold tabular-nums">{c.score ?? '–'}</td>
-      <td className="px-3 py-2"><span className={cn('rounded-full px-2 py-0.5 text-xs font-medium', situationTone[situation])}>{situationLabel[situation]}</span></td>
+      <td className="px-3 py-2"><span className={cn('rounded-full px-2 py-0.5 text-xs font-medium', situationBadge[situation])}>{situationLabel[situation]}</span></td>
       <td className="max-w-[200px] truncate px-3 py-2">
         {primary?.full_name ? `${primary.full_name}${primary.role ? ` · ${primary.role}` : ''}` : <span className="text-muted-foreground">–</span>}
       </td>

@@ -30,3 +30,13 @@ export const useSaveOutboundCampaign = () => {
     onError: (err: Error) => toast.error(err.message),
   })
 }
+
+export const useUpdateOutboundCampaignIcp = () => {
+  const queryClient = useQueryClient()
+  const companyId = useAuthStore((s) => s.company?.id)
+  return useMutation({
+    mutationFn: ({ id, icp }: { id: string; icp: string }) => outboundService.updateOutboundCampaignIcp(companyId!, id, icp),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['outbound-campaigns'] }),
+    onError: (err: Error) => toast.error(err.message),
+  })
+}

@@ -65,6 +65,8 @@ export const PERIOD_OPTIONS = [
 export const searchStatusTone: Record<OutboundSearchStatus, string> = {
   queued: 'bg-muted text-muted-foreground',
   running: 'bg-primary/15 text-primary',
+  stopping: 'bg-accent text-accent-foreground',
+  stopped: 'bg-secondary text-secondary-foreground',
   done: 'bg-secondary text-secondary-foreground',
   failed: 'bg-destructive/15 text-destructive',
   blocked: 'bg-accent text-accent-foreground',
@@ -76,6 +78,11 @@ export const searchStatusText = (s: Pick<OutboundSearch, 'status' | 'places_foun
   switch (s.status) {
     case 'queued': return 'Na fila'
     case 'running': return 'Buscando'
+    case 'stopping': return 'Parando'
+    case 'stopped': {
+      const found = s.places_found ?? 0
+      return `Parada: ${found} ${found === 1 ? 'encontrada' : 'encontradas'}`
+    }
     case 'done': {
       const found = s.places_found ?? 0
       const fresh = s.new_count ?? 0

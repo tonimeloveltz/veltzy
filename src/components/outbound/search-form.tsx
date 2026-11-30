@@ -19,20 +19,23 @@ interface SearchFormProps {
   onChange: (patch: Partial<SearchFormValue>) => void
   geocode: GeocodeState
   campaigns: OutboundCampaign[]
-  canSubmit: boolean
+  /** O que falta para buscar (vira o texto do botão desabilitado); null = pode buscar. */
+  missing: string | null
   pending: boolean
   onSubmit: () => void
 }
 
-export const SearchForm = ({ value, onChange, geocode, campaigns, canSubmit, pending, onSubmit }: SearchFormProps) => {
+export const SearchForm = ({ value, onChange, geocode, campaigns, missing, pending, onSubmit }: SearchFormProps) => {
   const onEnter = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter') {
       e.preventDefault()
       onSubmit()
     }
   }
-  const hint = !value.location.trim()
-    ? <>Ex.: <b>dentista</b> em <b>Batel, Curitiba</b>. Várias buscas? Separe por vírgula.</>
+  const hint = value.pinned
+    ? `Ponto escolhido no mapa: ${value.pinned.label}`
+    : !value.location.trim()
+    ? <>Ex.: <b>dentista</b> em <b>Batel, Curitiba</b>. Ou clique no mapa. Várias buscas? Separe por vírgula.</>
     : geocode.loading ? 'Procurando o local no mapa...'
     : geocode.geo ? geocode.geo.label
     : geocode.notFound ? 'Não achei esse local no mapa. A busca ainda funciona, só sem raio.'
@@ -53,7 +56,7 @@ export const SearchForm = ({ value, onChange, geocode, campaigns, canSubmit, pen
           {geocode.loading && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />}
         </label>
       </div>
-      {hint && <p className={cn('-mt-2 text-xs', geocode.geo ? 'text-primary' : 'text-muted-foreground')}>{hint}</p>}
+      {hint && <p className={cn('-mt-2 text-xs', geocode.geo || value.pinned ? 'text-primary' : 'text-muted-foreground')}>{hint}</p>}
 
       <div className="space-y-4 rounded-lg border p-3">
         <div className="flex items-center justify-between gap-3">
@@ -91,18 +94,20 @@ export const SearchForm = ({ value, onChange, geocode, campaigns, canSubmit, pen
             </SelectContent>
           </Select>
         </div>
-        {value.profile === QUICK_PROFILE && (
-          <div className="space-y-1.5">
-            <Label htmlFor="quick-icp" className="text-sm">Que tipo de empresa é um bom cliente?</Label>
-            <Textarea id="quick-icp" rows={3} value={value.icp} onChange={(e) => onChange({ icp: e.target.value })} />
-            <p className="text-xs text-muted-foreground">A IA dá uma nota de 0 a 100 para cada empresa comparando com este texto.</p>
-          </div>
-        )}
+        <div className="space-y-1.5">
+          <Label htmlFor="profile-icp" className="text-sm">O que é um bom cliente?</Label>
+          <Textarea id="profile-icp" rows={3} value={value.icp} onChange={(e) => onChange({ icp: e.target.value })}
+            placeholder="Ex.: clínicas com 3 ou mais dentistas, site próprio e boas avaliações" />
+          <p className="text-xs text-muted-foreground">
+            A IA dá uma nota de 0 a 100 para cada empresa comparando com este texto.
+            {value.profile !== QUICK_PROFILE && ' Se mudar, salvamos no perfil ao buscar.'}
+          </p>
+        </div>
       </div>
 
-      <Button className="w-full" onClick={onSubmit} disabled={!canSubmit || pending}>
+      <Button className="w-full" onClick={onSubmit} disabled={!!missing || pending}>
         {pending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
-        Buscar empresas
+        {pending ? 'Enviando...' : missing ?? 'Buscar empresas'}
       </Button>
     </div>
   )
