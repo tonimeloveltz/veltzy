@@ -232,6 +232,18 @@ export const getSearchCompanies = async (companyId: string, searchId: string): P
     .map((r) => ({ ...(r.company as OutboundCompanyWithContacts), is_new: r.is_new }))
 }
 
+/** Domínios com mais de uma unidade no tenant (view outbound_company_networks, security_invoker). */
+export const getOutboundNetworks = async (companyId: string): Promise<Record<string, number>> => {
+  const { data, error } = await veltzy()
+    .from('outbound_company_networks')
+    .select('domain, units')
+    .eq('company_id', companyId)
+  if (error) throw error
+  const out: Record<string, number> = {}
+  for (const r of (data ?? []) as { domain: string; units: number }[]) out[r.domain] = Number(r.units)
+  return out
+}
+
 export const updateOutboundCampaignIcp = async (companyId: string, id: string, icp: string): Promise<void> => {
   const { error } = await veltzy().from('outbound_campaigns').update({ icp }).eq('company_id', companyId).eq('id', id)
   if (error) throw error

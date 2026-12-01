@@ -5,6 +5,7 @@ import { useOutboundCompanies } from '@/hooks/use-outbound-companies'
 import { companyOriginText, companyStageLabel } from '@/lib/outbound-labels'
 import { SearchFilter, ALL_SEARCHES } from '@/components/outbound/search-filter'
 import { CompanyDossierSheet } from '@/components/outbound/company-dossier-sheet'
+import { NetworkBadge } from '@/components/outbound/network-badge'
 import type { OutboundCompanyStage, OutboundCompanyWithContacts } from '@/types/outbound'
 
 interface CompaniesListProps {
@@ -57,7 +58,10 @@ const CompanyRow = ({ company, onOpen }: { company: OutboundCompanyWithContacts;
   return (
     <button type="button" onClick={onOpen} className="flex w-full items-center gap-4 p-4 text-left hover:bg-accent">
       <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">{company.name}</p>
+        <div className="flex min-w-0 items-center gap-2">
+          <p className="truncate font-medium">{company.name}</p>
+          <NetworkBadge domain={company.domain} />
+        </div>
         <p className="truncate text-sm text-muted-foreground">
           {[company.category, company.address?.city].filter(Boolean).join(' · ') || 'Sem categoria'}
           {primary?.full_name ? ` · ${primary.full_name}${primary.role ? ` (${primary.role})` : ''}` : ''}

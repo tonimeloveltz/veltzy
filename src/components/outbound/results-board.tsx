@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { countSituations, situationBadge, situationLabel, type CompanySituation } from '@/lib/outbound-search-progress'
+import { NetworkBadge } from '@/components/outbound/network-badge'
 import { domainOf, formatRating, placeOf, siteKindOf, whatsappOf } from '@/lib/outbound-place'
 import { downloadCompaniesCsv } from '@/lib/outbound-export'
 import { formatDateTime } from '@/lib/outbound-labels'
@@ -170,6 +171,7 @@ const BoardRow = ({ c, situation, onOpen, onMap }: BoardRowProps) => {
       <td className="max-w-[240px] px-3 py-2">
         <p className="truncate font-medium">{c.name}</p>
         <p className="truncate text-xs text-muted-foreground">{c.category}</p>
+        <NetworkBadge domain={c.domain} className="mt-1" />
       </td>
       <td className="max-w-[140px] truncate px-3 py-2">{p.borough ?? ''}</td>
       <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
