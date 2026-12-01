@@ -8,6 +8,7 @@ import { useDiscardOutboundCompany } from '@/hooks/use-outbound-companies'
 import { companyOriginText, companyStageLabel } from '@/lib/outbound-labels'
 import { useRoles } from '@/hooks/use-roles'
 import { ContactCard } from '@/components/outbound/contact-card'
+import { NetworkBadge } from '@/components/outbound/network-badge'
 import type { OutboundCompanyWithContacts } from '@/types/outbound'
 
 interface CompanyDossierSheetProps {
@@ -36,6 +37,7 @@ export const CompanyDossierSheet = ({ company, onClose }: CompanyDossierSheetPro
           <SheetDescription>
             {[company.category, company.address?.city, companyStageLabel[company.stage]].filter(Boolean).join(' · ')}
           </SheetDescription>
+          <NetworkBadge domain={company.domain} className="mt-1" />
         </div>
 
         <div className="flex flex-wrap gap-2">
