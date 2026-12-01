@@ -13,6 +13,18 @@ export const useOutboundCompanies = (filter: outboundService.OutboundCompaniesFi
   })
 }
 
+/** Unidades da mesma rede (mesmo domínio). Chave sob 'outbound-companies' para o realtime invalidar junto. */
+export const useOutboundNetworks = () => {
+  const companyId = useAuthStore((s) => s.company?.id)
+  const { data } = useQuery({
+    queryKey: ['outbound-companies', companyId, 'networks'],
+    queryFn: () => outboundService.getOutboundNetworks(companyId!),
+    enabled: !!companyId,
+    staleTime: 60_000,
+  })
+  return (domain: string | null | undefined): number => (domain && data?.[domain]) || 0
+}
+
 export const useDiscardOutboundCompany = () => {
   const queryClient = useQueryClient()
   const companyId = useAuthStore((s) => s.company?.id)
