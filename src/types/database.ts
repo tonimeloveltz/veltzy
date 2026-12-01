@@ -23,6 +23,8 @@ export interface CompanyFeatures {
   delivery_metrics_enabled?: boolean
   /** Agente de prospecção em grupos de WhatsApp (feature oculta, v1 só a Veltz). Ausente = false. */
   prospect_groups_enabled?: boolean
+  /** Prospecção ativa (Prospecta + IA qualifica e acha decisor). Ligada pelo Hub. Ausente = false. */
+  outbound_enabled?: boolean
 }
 
 // ---- mkt-ativo (disparo em massa / campanhas) ----
