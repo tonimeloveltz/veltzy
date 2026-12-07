@@ -24,9 +24,6 @@ const SdrIaPage = () => {
   const pipelineId = selectedPipelineId || pipelines?.[0]?.id
   const { data: agentProfile, refetch: refetchProfile } = useAgentProfile(pipelineId)
 
-  // Lead de teste para sandbox (primeiro lead do pipeline)
-  const testLeadId = '376d8927-0bc7-41f4-80be-fcc148a633c0' // placeholder, idealmente buscar dinamicamente
-
   const handleWizardComplete = (_profile: AgentProfile) => {
     setShowWizard(false)
     refetchProfile()
@@ -127,7 +124,7 @@ const SdrIaPage = () => {
         {/* Sandbox tab */}
         <TabsContent value="sandbox" className="mt-6">
           {agentProfile ? (
-            <AgentSandbox agentProfile={agentProfile} leadId={testLeadId} />
+            <AgentSandbox agentProfile={agentProfile} />
           ) : (
             <Card>
               <CardContent className="py-12 text-center text-sm text-muted-foreground">

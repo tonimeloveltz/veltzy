@@ -12,14 +12,14 @@ interface SandboxMessage {
   role: 'user' | 'assistant'
   content: string
   toolCalls?: Array<{ name: string; args: string; result: unknown }>
+  isError?: boolean
 }
 
 interface AgentSandboxProps {
   agentProfile: AgentProfile
-  leadId: string
 }
 
-export const AgentSandbox = ({ agentProfile, leadId }: AgentSandboxProps) => {
+export const AgentSandbox = ({ agentProfile }: AgentSandboxProps) => {
   const [messages, setMessages] = useState<SandboxMessage[]>([])
   const [input, setInput] = useState('')
   const [isLoading, setIsLoading] = useState(false)
@@ -32,6 +32,12 @@ export const AgentSandbox = ({ agentProfile, leadId }: AgentSandboxProps) => {
   const sendMessage = useCallback(async () => {
     const text = input.trim()
     if (!text || isLoading) return
+
+    // O sandbox nao persiste nada no servidor: o historico vai junto a cada turno.
+    // Erros exibidos na tela nao sao falas do agente, entao ficam de fora.
+    const history = messages
+      .filter((m) => !m.isError)
+      .map((m) => ({ role: m.role, content: m.content }))
 
     setInput('')
     setMessages((prev) => [...prev, { role: 'user', content: text }])
@@ -48,12 +54,12 @@ export const AgentSandbox = ({ agentProfile, leadId }: AgentSandboxProps) => {
           'Authorization': `Bearer ${token}`,
         },
         body: JSON.stringify({
-          leadId,
           companyId: agentProfile.company_id,
           messageContent: text,
           messageType: 'text',
           pipelineId: agentProfile.pipeline_id,
           sandbox: true,
+          history,
         }),
       })
 
@@ -71,18 +77,18 @@ export const AgentSandbox = ({ agentProfile, leadId }: AgentSandboxProps) => {
       } else {
         setMessages((prev) => [
           ...prev,
-          { role: 'assistant', content: `Erro: ${result.error ?? 'desconhecido'}` },
+          { role: 'assistant', content: `Erro: ${result.error ?? 'desconhecido'}`, isError: true },
         ])
       }
     } catch (err) {
       setMessages((prev) => [
         ...prev,
-        { role: 'assistant', content: `Erro de conexao: ${err instanceof Error ? err.message : 'desconhecido'}` },
+        { role: 'assistant', content: `Erro de conexao: ${err instanceof Error ? err.message : 'desconhecido'}`, isError: true },
       ])
     } finally {
       setIsLoading(false)
     }
-  }, [input, isLoading, leadId, agentProfile])
+  }, [input, isLoading, messages, agentProfile])
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {

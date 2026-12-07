@@ -51,6 +51,11 @@ export class MemoryManager {
     }))
   }
 
+  // Sandbox: historico vem do front (nada e persistido), nao do banco.
+  setHistory(messages: ChatMessage[]): void {
+    this.historyMessages = messages
+  }
+
   appendUserMessage(content: string): void {
     this.turnMessages.push({ role: 'user', content })
   }

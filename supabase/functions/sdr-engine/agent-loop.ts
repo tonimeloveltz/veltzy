@@ -7,7 +7,7 @@ import { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { HubClient, HubError } from '../_shared/hub-client.ts'
 import { ToolRegistry, ToolContext } from './tool-registry.ts'
 import { BudgetEnforcer, BudgetExceededError } from './budget-enforcer.ts'
-import { MemoryManager } from './memory-manager.ts'
+import { MemoryManager, ChatMessage } from './memory-manager.ts'
 import { GuardrailChecker } from './guardrail-checker.ts'
 import { ConversationStateManager, ConversationRecord } from './conversation-state.ts'
 import { buildSystemPrompt } from './system-prompt-builder.ts'
@@ -28,6 +28,8 @@ export interface AgentLoopParams {
   conversationState: ConversationStateManager
   companyId: string
   isSandbox: boolean
+  /** Historico enviado pelo front no sandbox (substitui a leitura do banco). */
+  sandboxHistory?: ChatMessage[]
   instanceName: string | null
 }
 
@@ -46,13 +48,17 @@ export async function runAgentLoop(params: AgentLoopParams): Promise<AgentLoopRe
   const {
     supabase, hubClient, agentProfile, lead, inboundMessage,
     toolRegistry, budgetEnforcer, memoryManager, guardrailChecker,
-    conversationState, companyId, isSandbox, instanceName,
+    conversationState, companyId, isSandbox, sandboxHistory, instanceName,
   } = params
   let conversation = params.conversation
 
   // Setup
   memoryManager.setSystemPrompt(buildSystemPrompt(agentProfile as Parameters<typeof buildSystemPrompt>[0]))
-  await memoryManager.loadHistory(supabase, lead.id as string)
+  if (isSandbox) {
+    memoryManager.setHistory(sandboxHistory ?? [])
+  } else {
+    await memoryManager.loadHistory(supabase, lead.id as string)
+  }
   memoryManager.appendUserMessage(inboundMessage)
   guardrailChecker.resetTurn()
   budgetEnforcer.resetTurn()
@@ -100,7 +106,7 @@ export async function runAgentLoop(params: AgentLoopParams): Promise<AgentLoopRe
         company_id: companyId,
         product: 'veltzy',
         feature: 'sdr-engine',
-        lead_id: lead.id as string,
+        lead_id: isSandbox ? undefined : lead.id as string,
         messages: [
           { role: 'system', content: context.systemPrompt },
           ...context.messages,
