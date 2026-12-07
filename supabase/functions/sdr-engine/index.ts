@@ -7,7 +7,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { HubClient } from '../_shared/hub-client.ts'
 import { ToolRegistry } from './tool-registry.ts'
 import { BudgetEnforcer } from './budget-enforcer.ts'
-import { MemoryManager } from './memory-manager.ts'
+import { MemoryManager, ChatMessage } from './memory-manager.ts'
 import { GuardrailChecker } from './guardrail-checker.ts'
 import { ConversationStateManager } from './conversation-state.ts'
 import { runAgentLoop } from './agent-loop.ts'
@@ -47,13 +47,18 @@ Deno.serve(async (req) => {
     const isServiceRole = token === supabaseKey
 
     const body = await req.json()
-    const { leadId, companyId: bodyCompanyId, messageContent, pipelineId, instanceName, sandbox } = body
-
-    if (!leadId || !messageContent) {
-      return jsonResponse({ ok: false, error: 'leadId e messageContent obrigatorios' }, 400)
-    }
+    const { leadId, companyId: bodyCompanyId, messageContent, pipelineId, instanceName, sandbox, history } = body
 
     const isSandbox = sandbox === true
+
+    // Sandbox nao usa lead real: roda com um lead ficticio em memoria, entao
+    // exige o pipeline (de onde vem o agent_profile) no lugar do leadId.
+    if (!messageContent) {
+      return jsonResponse({ ok: false, error: 'messageContent obrigatorio' }, 400)
+    }
+    if (isSandbox ? !pipelineId : !leadId) {
+      return jsonResponse({ ok: false, error: isSandbox ? 'pipelineId obrigatorio no sandbox' : 'leadId obrigatorio' }, 400)
+    }
 
     // company vem do body so na chamada de servico (o inbound ja resolveu o
     // tenant). Com JWT de usuario, vem sempre do perfil — nunca do payload.
@@ -84,16 +89,23 @@ Deno.serve(async (req) => {
       companyId = profile.company_id
     }
 
-    // 1. Carregar lead (escopado a empresa: nao referencia lead de outro tenant)
-    const { data: lead } = await supabase
-      .from('leads')
-      .select('id, name, phone, email, observations, tags, ai_score, temperature, is_ai_active, assigned_to, whatsapp_instance_name')
-      .eq('id', leadId)
-      .eq('company_id', companyId)
-      .single()
+    // 1. Carregar lead (escopado a empresa: nao referencia lead de outro tenant).
+    // No sandbox o lead e ficticio: nada le nem grava em lead real.
+    let lead: Record<string, unknown>
+    if (isSandbox) {
+      lead = buildSandboxLead()
+    } else {
+      const { data: realLead } = await supabase
+        .from('leads')
+        .select('id, name, phone, email, observations, tags, ai_score, temperature, is_ai_active, assigned_to, whatsapp_instance_name')
+        .eq('id', leadId)
+        .eq('company_id', companyId)
+        .single()
 
-    if (!lead) {
-      return jsonResponse({ ok: false, error: 'Lead nao encontrado' }, 404)
+      if (!realLead) {
+        return jsonResponse({ ok: false, error: 'Lead nao encontrado' }, 404)
+      }
+      lead = realLead
     }
 
     // Resolver pipeline. A coluna saiu de `leads` na Onda 4: sem `pipelineId`
@@ -125,6 +137,7 @@ Deno.serve(async (req) => {
       .from('agent_profiles')
       .select('*')
       .eq('pipeline_id', resolvedPipelineId)
+      .eq('company_id', companyId)
       .single()
 
     if (!agentProfile) {
@@ -170,11 +183,14 @@ Deno.serve(async (req) => {
 
     // 6. Obter ou criar conversa
     const conversation = isSandbox
-      ? conversationState.createInMemory(leadId, resolvedPipelineId, agentProfile.id, companyId)
+      ? conversationState.createInMemory(lead.id as string, resolvedPipelineId, agentProfile.id, companyId)
       : await conversationState.getOrCreateActive(leadId, resolvedPipelineId, agentProfile.id, companyId)
 
     // 7. Resolver instancia WhatsApp
-    const resolvedInstance = instanceName ?? await resolveInstance(supabase, supabasePublic, resolvedPipelineId, lead)
+    // Sandbox nao envia WhatsApp: nao precisa resolver instancia.
+    const resolvedInstance = isSandbox
+      ? null
+      : instanceName ?? await resolveInstance(supabase, supabasePublic, resolvedPipelineId, lead)
 
     // 8. Executar agent loop
     const result = await runAgentLoop({
@@ -191,6 +207,7 @@ Deno.serve(async (req) => {
       conversationState,
       companyId,
       isSandbox,
+      sandboxHistory: isSandbox ? parseSandboxHistory(history) : undefined,
       instanceName: resolvedInstance,
     })
 
@@ -215,6 +232,39 @@ Deno.serve(async (req) => {
 })
 
 // --- Helpers ---
+
+const SANDBOX_HISTORY_LIMIT = 20
+
+// Lead ficticio do sandbox. O id nao existe no banco: as tools ja curto-circuitam
+// em sandbox antes de qualquer escrita, e o historico vem do proprio front.
+function buildSandboxLead(): Record<string, unknown> {
+  return {
+    id: 'sandbox-lead',
+    name: 'Lead de teste',
+    phone: null,
+    email: null,
+    observations: null,
+    tags: [],
+    ai_score: null,
+    temperature: null,
+    is_ai_active: true,
+    assigned_to: null,
+    whatsapp_instance_name: null,
+  }
+}
+
+// Historico da conversa do sandbox, mandado pelo front a cada turno (o sandbox
+// nao persiste nada). Aceita so texto de user/assistant e limita o tamanho.
+function parseSandboxHistory(raw: unknown): ChatMessage[] {
+  if (!Array.isArray(raw)) return []
+  return raw
+    .filter((m): m is { role: 'user' | 'assistant'; content: string } =>
+      !!m && typeof m === 'object' &&
+      ((m as { role?: unknown }).role === 'user' || (m as { role?: unknown }).role === 'assistant') &&
+      typeof (m as { content?: unknown }).content === 'string')
+    .slice(-SANDBOX_HISTORY_LIMIT)
+    .map((m) => ({ role: m.role, content: m.content }))
+}
 
 async function resolveInstance(
   supabase: ReturnType<typeof createClient>,

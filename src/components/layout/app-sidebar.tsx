@@ -17,6 +17,8 @@ import {
   Megaphone,
   Workflow,
   Radar,
+  Target,
+  CalendarDays,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useIsMobile } from '@/hooks/use-mobile'
@@ -90,11 +92,13 @@ const SidebarContent = ({ onNavigate }: SidebarContentProps) => {
     { label: 'Inbox', href: '/inbox', icon: MessageSquare },
     { label: 'Negócios', href: '/deals', icon: Handshake },
     { label: 'Contatos', href: '/contatos', icon: Contact },
+    { label: 'Eventos', href: '/eventos', icon: CalendarDays, visible: company?.features?.veltzy_events === true },
     { label: 'Tarefas', href: '/tarefas', icon: ListTodo },
     { label: 'SDR IA', href: '/sdr-ia', icon: Zap, visible: (canAccessAdmin || isManager) && isSdrAgentV2 },
     { label: 'Campanhas', href: '/campanhas', icon: Megaphone, visible: (canAccessAdmin || isManager) && !!company?.features?.mkt_ativo_enabled },
     { label: 'Automações', href: '/automacoes', icon: Workflow, visible: (canAccessAdmin || isManager) && !!company?.features?.mkt_ativo_enabled },
     { label: 'Prospecção', href: '/prospeccao', icon: Radar, visible: canAccessAdmin && !!company?.features?.prospect_groups_enabled },
+    { label: 'Prospecção ativa', href: '/prospeccao-ativa', icon: Target, visible: (canAccessAdmin || isManager) && !!company?.features?.outbound_enabled },
     { label: 'Gestão', href: '/gestao', icon: Users, visible: canAccessGestao },
     { label: 'Admin', href: '/admin', icon: Shield, visible: canAccessAdmin },
     { label: 'Super Admin', href: '/super-admin', icon: Crown, visible: isSuperAdmin },
