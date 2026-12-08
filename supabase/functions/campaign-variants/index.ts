@@ -2,6 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getCorsHeaders } from '../_shared/cors.ts'
 import { HubClient, HubError, type OpenAIToolDef } from '../_shared/hub-client.ts'
 import { MAX_MESSAGE_LENGTH, MAX_VARIANTS, validateVariant } from '../_shared/campaign-variants.ts'
+import { ehTokenDeAgente, respostaTokenDeAgente } from '../_shared/tokenAgente.ts'
 
 // campaign-variants (SPEC campanha-variacoes-ia · B2): gera versões alternativas da
 // mensagem livre de campanha via gateway ai-complete do Hub (feature
@@ -68,6 +69,7 @@ Deno.serve(async (req) => {
     const authHeader = req.headers.get('Authorization')
     if (!authHeader) return jsonResponse({ error: 'Nao autorizado' }, corsHeaders, 401)
     const { data: { user }, error: authErr } = await admin.auth.getUser(authHeader.replace('Bearer ', ''))
+    if (ehTokenDeAgente(authHeader.replace('Bearer ', ''))) return respostaTokenDeAgente(corsHeaders)
     if (authErr || !user) return jsonResponse({ error: 'Nao autorizado' }, corsHeaders, 401)
 
     const { data: profile } = await admin

@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getCorsHeaders } from '../_shared/cors.ts'
+import { identificarChamador, naoAutorizado, podeAgirNaEmpresa } from '../_shared/edge-auth.ts'
 import { leadMatchesConditions, type CadenceCondition } from '../_shared/cadence-conditions.ts'
 
 // start-cadences (mkt-ativo Corte B): START POR EVENTO. Chamada AO LADO do
@@ -7,7 +8,8 @@ import { leadMatchesConditions, type CadenceCondition } from '../_shared/cadence
 // Dado {trigger, leadId, companyId, toStageId?, addedTags?}: gate mkt_ativo_enabled → cadências habilitadas
 // com trigger_event=trigger → avalia trigger_conditions → cria cadence_run idempotente
 // (UNIQUE cadence_id,lead_id). O process-cadences (cron) avança os runs.
-// verify_jwt=false (service-to-service, mesmo padrão do run-automations).
+// verify_jwt=false; auth no código (edges-seguranca): service_role/x-cron-secret do
+// lead-inbound-handler, ou JWT do usuário do front (leads/deals.service) da própria empresa.
 
 Deno.serve(async (req) => {
   const corsHeaders = getCorsHeaders(req)
@@ -25,6 +27,10 @@ Deno.serve(async (req) => {
     const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
     const veltzy = createClient(url, key, { db: { schema: 'veltzy' } })
     const publicDb = createClient(url, key)
+
+    const chamador = await identificarChamador(req, publicDb)
+    if (!chamador) return naoAutorizado(corsHeaders)
+    if (!podeAgirNaEmpresa(chamador, companyId)) return naoAutorizado(corsHeaders, 403, 'Forbidden')
 
     // GATE por-empresa (mesma flag da pegada mkt-ativo; à prova de bypass no server).
     const { data: company } = await publicDb

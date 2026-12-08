@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { ehTokenDeAgente } from './tokenAgente.ts'
 
 const EVOLUTION_API_KEY = Deno.env.get('EVOLUTION_API_KEY_GLOBAL')!
 
@@ -72,6 +73,8 @@ export async function authenticateUser(
   }
 
   const { data: { user }, error } = await supabaseAdmin.auth.getUser(token)
+  // edges-seguranca: token de agente (OAuth do conector) nao age aqui -> 401 do chamador.
+  if (ehTokenDeAgente(token)) return null
 
   if (error || !user) return null
   return user

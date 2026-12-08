@@ -1,6 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 import { getCorsHeaders } from '../_shared/cors.ts'
+import { identificarChamador, naoAutorizado, podeAgirNaEmpresa } from '../_shared/edge-auth.ts'
 
 const TIMEOUT_MS = 30_000
 const PRODUCT = 'veltzy'
@@ -175,6 +176,11 @@ Deno.serve(async (req) => {
   const supabase = createClient(url, key)
   const supabaseVeltzy = createClient(url, key, { db: { schema: 'veltzy' } })
 
+  // edges-seguranca: SDR (scoring + auto-reply) só server-to-server (lead-inbound-handler);
+  // meeting-reminders também aceita o JWT do usuário do front (create-task-modal).
+  const chamador = await identificarChamador(req, supabase)
+  if (!chamador) return naoAutorizado(corsHeaders)
+
   try {
     const body = await req.json()
 
@@ -188,6 +194,7 @@ Deno.serve(async (req) => {
       // leadName, salvo placeholder/telefone. Fallback final: 'cliente'.
       const greetName = firstNameForGreeting(leadFirstName, leadName)
       const companyId = cid as string | undefined
+      if (companyId && !podeAgirNaEmpresa(chamador, companyId)) return naoAutorizado(corsHeaders, 403, 'Forbidden')
 
       // Consultar modelo para meeting-reminders (usa sdr-reply)
       let provider = 'openai'
@@ -243,6 +250,7 @@ Retorne apenas o JSON, sem texto adicional.`
     // `pipelineId` vem do chamador (lead-inbound-handler) desde a Onda 4: o
     // pipeline saiu de `leads` e passou a ser informacao do negocio, resolvida
     // uma vez por inbound.
+    if (chamador.tipo !== 'servico') return naoAutorizado(corsHeaders, 403, 'Forbidden')
     const { leadId, companyId, messageContent, conversationHistory, pipelineId } = body
 
     // 1. Checar feature flag

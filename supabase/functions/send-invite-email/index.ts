@@ -1,6 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 import { getCorsHeaders } from '../_shared/cors.ts'
+import { ehTokenDeAgente, respostaTokenDeAgente } from '../_shared/tokenAgente.ts'
 
 // C5: escape de HTML. Toda variavel interpolada no corpo do email passa por aqui
 // como defesa em profundidade — o vetor primario ja e fechado derivando os
@@ -34,6 +35,7 @@ Deno.serve(async (req) => {
     }
     const jwt = authHeader.replace('Bearer ', '')
     const { data: { user }, error: authError } = await supabaseAuth.auth.getUser(jwt)
+    if (ehTokenDeAgente(jwt)) return respostaTokenDeAgente(corsHeaders)
     if (authError || !user) {
       return new Response(JSON.stringify({ error: 'Invalid token' }),
         { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })

@@ -3,6 +3,7 @@ import { getCorsHeaders } from '../_shared/cors.ts'
 import { normalizePhoneBR } from '../_shared/phone.ts'
 import { WahaHubProvider } from '../_shared/providers/waha-hub.ts'
 import { prospectCreateLeadDeal } from '../_shared/prospect-create-lead-deal.ts'
+import { ehTokenDeAgente, respostaTokenDeAgente } from '../_shared/tokenAgente.ts'
 
 // Envio da DM de prospeccao. DOIS modos (verify_jwt=true, service e JWT passam):
 //  - AUTO (service_role, chamado pelo prospect-process-windows): exige dm_auto_enabled=true.
@@ -79,6 +80,7 @@ Deno.serve(async (req) => {
     if (!isServiceRole) {
       // MANUAL: JWT de usuario admin/super_admin, da MESMA empresa (super_admin cross-company).
       const { data: userData, error: authErr } = await supabasePublic.auth.getUser(token)
+      if (ehTokenDeAgente(token)) return respostaTokenDeAgente(headers)
       if (authErr || !userData?.user) return json({ ok: false, error: 'Invalid token' }, 401, headers)
       const userId = userData.user.id
       const { data: roleRows } = await supabasePublic.from('user_roles').select('role').eq('user_id', userId)

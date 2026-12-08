@@ -3,6 +3,7 @@ import { getWhatsAppConfig, updateWhatsAppMetadata } from '../_shared/whatsapp-c
 import { createProvider } from '../_shared/whatsapp-factory.ts'
 
 import { getCorsHeaders } from '../_shared/cors.ts'
+import { ehTokenDeAgente, respostaTokenDeAgente } from '../_shared/tokenAgente.ts'
 
 Deno.serve(async (req) => {
   const corsHeaders = getCorsHeaders(req)
@@ -33,6 +34,7 @@ Deno.serve(async (req) => {
       const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
       const token = authHeader.replace('Bearer ', '')
       const { data: { user }, error: authError } = await admin.auth.getUser(token)
+      if (ehTokenDeAgente(token)) return respostaTokenDeAgente(corsHeaders)
       if (authError || !user) {
         return new Response(JSON.stringify({ error: 'Invalid token' }), { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
       }

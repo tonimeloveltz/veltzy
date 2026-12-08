@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getCorsHeaders } from '../_shared/cors.ts'
+import { ehTokenDeAgente, respostaTokenDeAgente } from '../_shared/tokenAgente.ts'
 
 /**
  * Apaga TODAS as mensagens das conversas pedidas (os leads ficam no pipeline e em
@@ -35,6 +36,7 @@ Deno.serve(async (req) => {
 
   try {
     const { data: userData, error: authErr } = await admin.auth.getUser(token)
+    if (ehTokenDeAgente(token)) return respostaTokenDeAgente(headers)
     const user = userData?.user
     if (authErr || !user) return json({ error: 'unauthorized' }, 401, headers)
 

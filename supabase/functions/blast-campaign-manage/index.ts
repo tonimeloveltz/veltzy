@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getCorsHeaders } from '../_shared/cors.ts'
+import { ehTokenDeAgente, respostaTokenDeAgente } from '../_shared/tokenAgente.ts'
 
 // blast-campaign-manage (campanhas-layout-midia). Body { campaign_id, action }.
 // Comum: cancela os itens 'pending' da fila da campanha (por metadata.campaign_id e pelos
@@ -34,6 +35,7 @@ Deno.serve(async (req) => {
     const authHeader = req.headers.get('Authorization')
     if (!authHeader) return jsonResponse({ error: 'Nao autorizado' }, corsHeaders, 401)
     const { data: { user }, error: userErr } = await admin.auth.getUser(authHeader.replace('Bearer ', ''))
+    if (ehTokenDeAgente(authHeader.replace('Bearer ', ''))) return respostaTokenDeAgente(corsHeaders)
     if (userErr || !user) return jsonResponse({ error: 'Nao autorizado' }, corsHeaders, 401)
 
     const { data: profile } = await admin

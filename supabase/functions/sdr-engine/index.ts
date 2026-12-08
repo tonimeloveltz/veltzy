@@ -16,6 +16,7 @@ import { updateLeadFieldTool } from './tools/update-lead-field.ts'
 import { escalateToHumanTool } from './tools/escalate-to-human.ts'
 import { queryBusinessKnowledgeTool } from './tools/query-business-knowledge.ts'
 import { getCorsHeaders } from '../_shared/cors.ts'
+import { ehTokenDeAgente, respostaTokenDeAgente } from '../_shared/tokenAgente.ts'
 
 const ALL_TOOLS = [qualifyLeadTool, updateLeadFieldTool, escalateToHumanTool, queryBusinessKnowledgeTool]
 
@@ -75,6 +76,7 @@ Deno.serve(async (req) => {
         return jsonResponse({ ok: false, error: 'Forbidden' }, 403)
       }
       const { data: { user }, error: authError } = await supabaseAuth.auth.getUser(token)
+      if (ehTokenDeAgente(token)) return respostaTokenDeAgente(corsHeaders)
       if (authError || !user) {
         return jsonResponse({ ok: false, error: 'Invalid token' }, 401)
       }
