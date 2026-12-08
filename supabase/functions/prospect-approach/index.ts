@@ -2,6 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getCorsHeaders } from '../_shared/cors.ts'
 import { normalizePhoneBR } from '../_shared/phone.ts'
 import { prospectCreateLeadDeal } from '../_shared/prospect-create-lead-deal.ts'
+import { ehTokenDeAgente, respostaTokenDeAgente } from '../_shared/tokenAgente.ts'
 
 // Thin edge do V5: botao "Abordei" da aba Alerta. O admin abordou o prospect por fora
 // (o sinal nao tinha telefone DM-able). Cria contato+deal pela funcao estreita, reserva
@@ -44,6 +45,7 @@ Deno.serve(async (req) => {
 
     // Auth: admin/super_admin da empresa do sinal.
     const { data: userData, error: authErr } = await supabasePublic.auth.getUser(token)
+    if (ehTokenDeAgente(token)) return respostaTokenDeAgente(headers)
     if (authErr || !userData?.user) return json({ ok: false, error: 'Invalid token' }, 401, headers)
     const userId = userData.user.id
     const { data: roleRows } = await supabasePublic.from('user_roles').select('role').eq('user_id', userId)

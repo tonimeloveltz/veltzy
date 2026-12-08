@@ -3,6 +3,7 @@ import { HubClient, HubError } from '../_shared/hub-client.ts'
 import { parseSalesPulse } from './parse-sales-pulse.ts'
 
 import { getCorsHeaders } from '../_shared/cors.ts'
+import { ehTokenDeAgente, respostaTokenDeAgente } from '../_shared/tokenAgente.ts'
 
 interface NotificationInput {
   company_id: string
@@ -46,6 +47,7 @@ Deno.serve(async (req) => {
         })
       }
       const { data: { user }, error: authError } = await supabaseAuth.auth.getUser(token)
+      if (ehTokenDeAgente(token)) return respostaTokenDeAgente(corsHeaders)
       if (authError || !user) {
         return new Response(JSON.stringify({ error: 'Invalid token' }), {
           status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
