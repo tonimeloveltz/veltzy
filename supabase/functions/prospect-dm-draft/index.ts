@@ -1,6 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getCorsHeaders } from '../_shared/cors.ts'
 import { composeProspectDm } from '../_shared/prospect-compose-dm.ts'
+import { ehTokenDeAgente, respostaTokenDeAgente } from '../_shared/tokenAgente.ts'
 
 // Thin edge do V5: a UI pede um RASCUNHO de DM pro admin editar. O browser nao chama
 // ai-complete/_shared direto. verify_jwt=true + papel admin/super_admin da empresa do
@@ -36,6 +37,7 @@ Deno.serve(async (req) => {
 
     // Auth: JWT de usuario admin/super_admin da empresa do sinal (super_admin cross-company).
     const { data: userData, error: authErr } = await supabasePublic.auth.getUser(token)
+    if (ehTokenDeAgente(token)) return respostaTokenDeAgente(headers)
     if (authErr || !userData?.user) return json({ ok: false, error: 'Invalid token' }, 401, headers)
     const userId = userData.user.id
     const { data: roleRows } = await supabasePublic.from('user_roles').select('role').eq('user_id', userId)

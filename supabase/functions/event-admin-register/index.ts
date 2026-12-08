@@ -4,6 +4,7 @@
 
 import { getCorsHeaders } from '../_shared/cors.ts'
 import { serviceClients } from '../_shared/events/clients.ts'
+import { ehTokenDeAgente, respostaTokenDeAgente } from '../_shared/tokenAgente.ts'
 import {
   json, kickDispatcher, loadEventForRegistration, pendingConfirmationId, prepareRegistration,
   registerEnvelope, runInBackground,
@@ -21,6 +22,7 @@ Deno.serve(async (req) => {
 
     const jwt = req.headers.get('Authorization')?.replace('Bearer ', '') ?? ''
     const { data: { user } } = await pub.auth.getUser(jwt)
+    if (ehTokenDeAgente(jwt)) return respostaTokenDeAgente(cors)
     if (!user) return json({ error: 'unauthorized' }, cors, 401)
 
     const { data: profile } = await pub.from('profiles').select('id, company_id').eq('user_id', user.id).maybeSingle()

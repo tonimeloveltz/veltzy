@@ -7,6 +7,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { extractText } from './extractor.ts'
 import { chunkText } from './chunker.ts'
 import { getCorsHeaders } from '../_shared/cors.ts'
+import { ehTokenDeAgente, respostaTokenDeAgente } from '../_shared/tokenAgente.ts'
 
 const EMBEDDING_BATCH_SIZE = 10
 
@@ -35,6 +36,7 @@ Deno.serve(async (req) => {
     }
     const token = authHeader.replace('Bearer ', '')
     const { data: { user }, error: authError } = await supabaseAuth.auth.getUser(token)
+    if (ehTokenDeAgente(token)) return respostaTokenDeAgente(corsHeaders)
     if (authError || !user) {
       return jsonResponse({ ok: false, error: 'Invalid token' }, 401)
     }

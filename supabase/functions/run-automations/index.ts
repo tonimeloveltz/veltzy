@@ -1,6 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 import { getCorsHeaders } from '../_shared/cors.ts'
+import { cronUnauthorized, isCronAuthorized } from '../_shared/cron-auth.ts'
 import { decideAutomationSend } from '../_shared/webhook-welcome-instance.ts'
 import { renderMessageBody } from '../_shared/blast-render.ts'
 
@@ -28,6 +29,9 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
   }
+
+  // edges-seguranca: só server-to-server (lead-inbound-handler manda Bearer service_role).
+  if (!isCronAuthorized(req)) return cronUnauthorized(corsHeaders)
 
   try {
     const { trigger, leadId, companyId, triggerData } = await req.json()

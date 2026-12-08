@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { ehTokenDeAgente, respostaTokenDeAgente } from '../_shared/tokenAgente.ts'
 
 // Hub = mesmo projeto Supabase Central. O token da WABA vive so no Hub; o Veltzy
 // passa waba_id + company_id e o Hub chama a Graph (mesmo padrao do onboarding/envio).
@@ -54,6 +55,7 @@ async function authenticateAndAuthorize(
 
   const token = authHeader.replace('Bearer ', '')
   const { data: { user }, error } = await supabaseAdmin.auth.getUser(token)
+  if (ehTokenDeAgente(token)) return respostaTokenDeAgente()
 
   if (error || !user) {
     return new Response(JSON.stringify({ error: 'Nao autorizado' }), { status: 401 })

@@ -6,6 +6,7 @@ import { resolveOutboundCloudApiNumber } from '../_shared/cloud-api-resolve.ts'
 import { normalizeWahaMessageId } from '../_shared/waha-message-id.ts'
 
 import { getCorsHeaders } from '../_shared/cors.ts'
+import { ehTokenDeAgente, respostaTokenDeAgente } from '../_shared/tokenAgente.ts'
 
 interface SendPayload {
   leadId: string
@@ -53,6 +54,7 @@ Deno.serve(async (req) => {
     } else {
       // Chamada do frontend (user JWT)
       const { data: { user }, error: authError } = await supabaseAuth.auth.getUser(token)
+      if (ehTokenDeAgente(token)) return respostaTokenDeAgente(corsHeaders)
       if (authError || !user) {
         return new Response(JSON.stringify({ error: 'Invalid token' }),
           { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
