@@ -2,6 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 import { getCorsHeaders } from '../_shared/cors.ts'
 import { guardarSegredo, instagramTokenSecretName } from '../_shared/vault-secret.ts'
+import { ehTokenDeAgente, respostaTokenDeAgente } from '../_shared/tokenAgente.ts'
 
 Deno.serve(async (req) => {
   const corsHeaders = getCorsHeaders(req)
@@ -15,6 +16,7 @@ Deno.serve(async (req) => {
 
     const supabaseAuth = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!)
     const { data: { user }, error: authError } = await supabaseAuth.auth.getUser(authHeader.replace('Bearer ', ''))
+    if (ehTokenDeAgente(authHeader.replace('Bearer ', ''))) return respostaTokenDeAgente(corsHeaders)
     if (authError || !user) {
       return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
     }

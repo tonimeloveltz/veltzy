@@ -7,6 +7,7 @@
 //     na própria empresa (profiles.company_id) ou é super_admin.
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { isCronAuthorized } from './cron-auth.ts'
+import { ehTokenDeAgente } from './tokenAgente.ts'
 
 export type Chamador =
   | { tipo: 'servico' }
@@ -31,6 +32,7 @@ export async function identificarChamador(
   const { data, error } = await admin.auth.getUser(token)
   const user = data?.user
   if (error || !user) return null
+  if (ehTokenDeAgente(token)) return null
 
   const { data: profile } = await admin
     .from('profiles').select('company_id').eq('user_id', user.id).maybeSingle()

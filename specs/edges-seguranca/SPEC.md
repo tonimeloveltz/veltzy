@@ -81,3 +81,6 @@ Item 2 (commit seguinte):
 - `meeting-reminders` sem `companyId` no body (front não manda) segue aceito para usuário autenticado: só gera texto, não lê dado de outra empresa. Não mudei o front para não crescer escopo.
 - Reaproveitado `isCronAuthorized` em vez de segredo novo: o `lead-inbound-handler` já manda Bearer service_role, nenhum chamador muda.
 - `verify_jwt` continua `false` no config.toml: a auth no código cobre os dois tipos de chamador e mantém o mesmo padrão das edges de cron já travadas (A5).
+- `tokenAgente.ts` igual ao do lemya, mais `respostaTokenDeAgente(headers)` (401 `TOKEN_DE_AGENTE`, com CORS do chamador): evita 21 formatos diferentes de resposta.
+- Check inserido na linha seguinte ao `getUser`: token forjado com `client_id` e assinatura inválida também cai em 401, sem diferença prática.
+- `_shared/evolution-proxy.ts` e `edge-auth.ts` devolvem `null` para token de agente (o chamador responde 401 genérico): são helpers que retornam usuário ou null, mudar o contrato só para o código de erro não compensa.

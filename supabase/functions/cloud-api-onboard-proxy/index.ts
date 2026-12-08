@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { ehTokenDeAgente, respostaTokenDeAgente } from '../_shared/tokenAgente.ts'
 
 // Hub = mesmo projeto Supabase Central. URL pode ter override; a service key e a do
 // runtime (casa com o guard m2m do Hub: token === SUPABASE_SERVICE_ROLE_KEY).
@@ -54,6 +55,7 @@ async function authenticateAndAuthorize(
 
   const token = authHeader.replace('Bearer ', '')
   const { data: { user }, error } = await supabaseAdmin.auth.getUser(token)
+  if (ehTokenDeAgente(token)) return respostaTokenDeAgente()
 
   if (error || !user) {
     return new Response(JSON.stringify({ error: 'Nao autorizado' }), { status: 401 })

@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getCorsHeaders } from '../_shared/cors.ts'
+import { ehTokenDeAgente, respostaTokenDeAgente } from '../_shared/tokenAgente.ts'
 
 /**
  * Agregador de numeros WhatsApp da empresa (tela "Numeros de WhatsApp").
@@ -54,6 +55,7 @@ async function resolveCompanyId(authHeader: string | null): Promise<{ companyId:
   const admin = getAdminClient()
   const token = authHeader.replace('Bearer ', '')
   const { data: { user }, error } = await admin.auth.getUser(token)
+  if (ehTokenDeAgente(token)) return respostaTokenDeAgente()
   if (error || !user) {
     return new Response(JSON.stringify({ error: 'Nao autorizado' }), { status: 401 })
   }

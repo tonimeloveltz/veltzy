@@ -5,6 +5,7 @@ import { computeBlastSchedule, type ScheduleItem } from '../_shared/blast-schedu
 import { getTemplateBodyText, renderTemplateBody, renderMessageBody, resolveTemplateParams } from '../_shared/blast-render.ts'
 import { resolveCloudSenderOverride, resolveSenderInstance, splitAntiBan } from '../_shared/blast-sender.ts'
 import { assignVariants, sameVariables } from '../_shared/campaign-variants.ts'
+import { ehTokenDeAgente, respostaTokenDeAgente } from '../_shared/tokenAgente.ts'
 
 // blast-dispatch (mkt-ativo · SPEC §2a/§3). Fluxo: gate por-empresa (early-return,
 // precedente sdr-ai) → resolve provider (cloud_api RECUSADO na Fase 1: HSM real =
@@ -42,6 +43,7 @@ async function authenticate(
 
   const token = authHeader.replace('Bearer ', '')
   const { data: { user }, error } = await admin.auth.getUser(token)
+  if (ehTokenDeAgente(token)) return respostaTokenDeAgente(cors)
   if (error || !user) return jsonResponse({ error: 'Nao autorizado' }, cors, 401)
 
   const { data: profile } = await admin
