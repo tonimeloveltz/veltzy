@@ -4,6 +4,7 @@
  * Sandbox: retorna sucesso simulado sem transferir/desativar/trocar instancia.
  */
 
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { ToolDefinition, ToolResult, ToolContext } from '../tool-registry.ts'
 
 const VALID_REASONS = [
@@ -66,12 +67,16 @@ export const escalateToHumanTool: ToolDefinition = {
     const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
     const leadId = ctx.lead.id as string
     const companyId = ctx.companyId
+    // profiles e user_roles vivem em public (veltzy.profiles e uma view sem
+    // default_whatsapp_instance: consultar por ela falhava e o vendedor sumia).
+    const supabasePublic = createClient(supabaseUrl, supabaseKey)
 
     // 1. Buscar lead completo (assigned_to)
     const { data: leadFull } = await ctx.supabase
       .from('leads')
       .select('assigned_to, name, phone')
       .eq('id', leadId)
+      .eq('company_id', companyId)
       .single()
 
     // 2. Resolver vendedor
@@ -80,11 +85,15 @@ export const escalateToHumanTool: ToolDefinition = {
     let vendorUserId: string | null = null
 
     if (leadFull?.assigned_to) {
-      const { data: vendedor } = await ctx.supabase
+      const { data: vendedor, error: vendedorError } = await supabasePublic
         .from('profiles')
         .select('id, name, default_whatsapp_instance, user_id')
         .eq('id', leadFull.assigned_to)
         .single()
+
+      if (vendedorError) {
+        console.error('[escalate_to_human] Falha ao buscar vendedor:', vendedorError.message)
+      }
 
       if (vendedor) {
         vendorName = vendedor.name ?? vendorName
@@ -136,23 +145,54 @@ export const escalateToHumanTool: ToolDefinition = {
       ...(vendorInstance ? { whatsapp_instance_name: vendorInstance } : {}),
     }).eq('id', leadId)
 
-    // 5. Notificar vendedor
-    if (vendorUserId) {
-      try {
-        const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2')
-        const supabasePublic = createClient(supabaseUrl, supabaseKey)
-        await supabasePublic.from('notifications').insert({
+    // 5. Notificar no sino do Veltzy (veltzy.notifications). Com responsavel,
+    // avisa o vendedor; sem responsavel, avisa admins e gestores da empresa,
+    // para a transferencia nunca ficar sem ninguem sabendo.
+    const recipients = vendorUserId
+      ? [vendorUserId]
+      : await getManagerUserIds(supabasePublic, companyId)
+
+    if (recipients.length > 0) {
+      const leadLabel = leadFull?.name ?? leadFull?.phone ?? 'desconhecido'
+      const { error: notifyError } = await ctx.supabase.from('notifications').insert(
+        recipients.map((userId) => ({
           company_id: companyId,
-          user_id: vendorUserId,
+          user_id: userId,
           type: 'lead_transferred',
-          title: `Lead ${leadFull?.name ?? leadFull?.phone ?? 'desconhecido'} transferido do SDR IA`,
+          title: vendorUserId
+            ? `Lead ${leadLabel} transferido do SDR IA`
+            : `Lead ${leadLabel} pediu atendimento humano (sem responsavel)`,
           body: `Resumo: ${summary}`,
           action_type: 'navigate',
           action_data: { path: `/inbox?lead=${leadId}`, lead_id: leadId, summary },
-        })
-      } catch { /* best-effort */ }
+        })),
+      )
+      if (notifyError) {
+        console.error('[escalate_to_human] Falha ao notificar:', notifyError.message)
+      }
+    } else {
+      console.error('[escalate_to_human] Nenhum destinatario para a notificacao de transferencia', { companyId, leadId })
     }
 
     return { ok: true, terminal: true, data: { transferredTo: vendorName, reason } }
   },
+}
+
+// --- Helpers ---
+
+async function getManagerUserIds(
+  supabasePublic: ReturnType<typeof createClient>,
+  companyId: string,
+): Promise<string[]> {
+  const { data, error } = await supabasePublic
+    .from('user_roles')
+    .select('user_id')
+    .eq('company_id', companyId)
+    .in('role', ['admin', 'manager'])
+
+  if (error) {
+    console.error('[escalate_to_human] Falha ao buscar gestores:', error.message)
+    return []
+  }
+  return [...new Set((data ?? []).map((r: { user_id: string }) => r.user_id))]
 }

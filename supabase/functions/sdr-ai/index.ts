@@ -449,7 +449,8 @@ Retorne apenas o JSON, sem texto adicional.`
 
           // Notificar vendedor
           if (vendedor?.user_id) {
-            await supabase.from('notifications').insert({
+            // Sino do Veltzy le veltzy.notifications (public.notifications nao tem essas colunas).
+            await supabaseVeltzy.from('notifications').insert({
               company_id: companyId,
               user_id: vendedor.user_id,
               type: 'lead_transferred',
