@@ -6,6 +6,7 @@ import { useDashboardDeals } from '@/hooks/use-deals'
 import { useDashboardStages } from '@/hooks/use-dashboard-stages'
 import { useHistoricalConversionRates } from '@/hooks/use-dashboard-metrics'
 import { useGoals } from '@/hooks/use-goals'
+import { useEventPipelineIds } from '@/hooks/events/use-event-pipeline-ids'
 import { calculateForecast } from '@/lib/forecast'
 
 const fmt = (value: number) =>
@@ -16,13 +17,18 @@ const ForecastCard = ({ pipelineId }: { pipelineId?: string | null }) => {
   const { data: stages, isLoading: stagesLoading } = useDashboardStages(pipelineId)
   const { data: rates, isLoading: ratesLoading } = useHistoricalConversionRates(90, pipelineId)
   const { data: goals, isLoading: goalsLoading } = useGoals()
+  const { data: eventPipelineIds, isLoading: eventPipelinesLoading } = useEventPipelineIds()
 
-  const isLoading = dealsLoading || stagesLoading || ratesLoading || goalsLoading
+  const isLoading = dealsLoading || stagesLoading || ratesLoading || goalsLoading || eventPipelinesLoading
 
   const forecast = useMemo(() => {
     if (!deals || !stages || !rates) return null
-    return calculateForecast(deals, stages, rates)
-  }, [deals, stages, rates])
+    // Em "Todos os pipelines", pipelines de evento ficam fora: nao sao funil de venda.
+    // Negocios de etapas removidas aqui sao ignorados pelo calculateForecast.
+    const excluded = new Set(pipelineId ? [] : eventPipelineIds ?? [])
+    const salesStages = stages.filter((s) => !excluded.has(s.pipeline_id))
+    return calculateForecast(deals, salesStages, rates)
+  }, [deals, stages, rates, pipelineId, eventPipelineIds])
 
   const revenueGoal = useMemo(() => {
     if (!goals) return null
