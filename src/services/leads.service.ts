@@ -2,7 +2,7 @@ import { supabase, veltzy } from '@/lib/supabase'
 import type {
   Lead, LeadWithDetails, CreateLeadInput, UpdateLeadInput,
 } from '@/types/database'
-import { normalizePhoneBR } from '@/lib/phone'
+import { normalizePhoneBR, addNinthDigitBR, phoneVariantsBR } from '@/lib/phone'
 
 /**
  * Resolve whatsapp_instance_name para leads criados manualmente ou importados.
@@ -128,6 +128,19 @@ export const getLeadById = async (companyId: string, leadId: string): Promise<Le
   return data
 }
 
+/** Ja existe lead da empresa com este telefone, com ou sem o 9º digito (VEL-92)?
+ *  O UNIQUE (company_id, phone) so pega a forma identica. */
+const phoneTaken = async (companyId: string, phone: string, exceptLeadId?: string): Promise<boolean> => {
+  let query = veltzy()
+    .from('leads')
+    .select('id')
+    .eq('company_id', companyId)
+    .in('phone', phoneVariantsBR(phone))
+  if (exceptLeadId) query = query.neq('id', exceptLeadId)
+  const { data } = await query.limit(1)
+  return (data?.length ?? 0) > 0
+}
+
 export const createLead = async (companyId: string, input: CreateLeadInput): Promise<Lead> => {
   // Verificar limite de leads
   const { data: limits } = await supabase.rpc('check_company_limits', {
@@ -139,7 +152,12 @@ export const createLead = async (companyId: string, input: CreateLeadInput): Pro
   }
 
   const normalized = { ...input, company_id: companyId }
-  if (normalized.phone) normalized.phone = normalizePhoneBR(normalized.phone)
+  if (normalized.phone) {
+    normalized.phone = addNinthDigitBR(normalizePhoneBR(normalized.phone))
+    if (await phoneTaken(companyId, normalized.phone)) {
+      throw new Error('Já existe um lead com este telefone')
+    }
+  }
 
   // Resolver whatsapp_instance_name se nao foi fornecido
   if (!normalized.whatsapp_instance_name) {
@@ -188,7 +206,12 @@ export const createLead = async (companyId: string, input: CreateLeadInput): Pro
 
 export const updateLead = async (companyId: string, leadId: string, input: UpdateLeadInput): Promise<Lead> => {
   const payload = { ...input }
-  if (payload.phone) payload.phone = normalizePhoneBR(payload.phone)
+  if (payload.phone) {
+    payload.phone = addNinthDigitBR(normalizePhoneBR(payload.phone))
+    if (await phoneTaken(companyId, payload.phone, leadId)) {
+      throw new Error('Já existe um lead com este telefone')
+    }
+  }
 
   // Tags de antes, para o gatilho 'tag_added' saber quais tags são novas.
   let previousTags: string[] = []

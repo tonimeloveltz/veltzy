@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getCorsHeaders } from '../_shared/cors.ts'
-import { normalizePhoneBR } from '../_shared/phone.ts'
+import { normalizePhoneBR, phoneVariantsBR } from '../_shared/phone.ts'
 import { WahaHubProvider } from '../_shared/providers/waha-hub.ts'
 import { prospectCreateLeadDeal } from '../_shared/prospect-create-lead-deal.ts'
 import { ehTokenDeAgente, respostaTokenDeAgente } from '../_shared/tokenAgente.ts'
@@ -118,8 +118,12 @@ Deno.serve(async (req) => {
     // opt-out do lead (se existir por phone). person_key PADRONIZADO = sha256(phone
     // normalizado) em todo lugar (V2 prefilter/responded + aqui); o vinculo com o
     // lead vive em signal.lead_id. A checagem de 1-contato e a RESERVA ATOMICA abaixo.
-    const { data: existingLead } = await supabase.from('leads').select('marketing_opt_out').eq('company_id', companyId).eq('phone', phone).maybeSingle()
-    if (existingLead?.marketing_opt_out === true) return block('opt_out')
+    // Com e sem o 9º digito (VEL-92): opt-out em QUALQUER forma do numero bloqueia
+    // (LGPD art. 18 §2º: a oposicao e da pessoa, nao do registro).
+    const { data: variantLeads } = await supabase
+      .from('leads').select('marketing_opt_out')
+      .eq('company_id', companyId).in('phone', phoneVariantsBR(phone))
+    if ((variantLeads ?? []).some((l) => l.marketing_opt_out === true)) return block('opt_out')
     const personKey = await sha256Hex(normalizePhoneBR(phone))
 
     // horario comercial

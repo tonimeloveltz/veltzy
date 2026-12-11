@@ -6,6 +6,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { buildDealName } from './deal-name.ts'
+import { phoneVariantsBR } from './phone.ts'
 
 export interface CreateLeadDealInput {
   supabaseUrl: string
@@ -38,7 +39,10 @@ export async function prospectCreateLeadDeal(input: CreateLeadDealInput): Promis
     .from('leads')
     .select('id, name, tags')
     .eq('company_id', input.companyId)
-    .eq('phone', input.phone)
+    // Com e sem o 9º digito (VEL-92); duas formas no banco: vale o mais antigo.
+    .in('phone', phoneVariantsBR(input.phone))
+    .order('created_at', { ascending: true })
+    .limit(1)
     .maybeSingle()
 
   let leadId: string
