@@ -20,6 +20,17 @@ export const getEvents = async (companyId: string): Promise<EventListItem[]> => 
   return (data ?? []) as EventListItem[]
 }
 
+/** Pipelines criados para eventos (inclui eventos excluidos: o pipeline continua sendo de evento). */
+export const getEventPipelineIds = async (companyId: string): Promise<string[]> => {
+  const { data, error } = await veltzy()
+    .from('events')
+    .select('pipeline_id')
+    .eq('company_id', companyId)
+    .not('pipeline_id', 'is', null)
+  if (error) throw error
+  return [...new Set((data ?? []).map((e) => e.pipeline_id as string))]
+}
+
 export const getEventById = async (companyId: string, id: string): Promise<Event | null> => {
   const { data, error } = await veltzy()
     .from('events')

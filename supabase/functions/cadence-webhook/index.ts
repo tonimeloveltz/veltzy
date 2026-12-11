@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getPublicCorsHeaders } from '../_shared/cors.ts'
-import { normalizePhoneBR } from '../_shared/phone.ts'
+import { normalizePhoneBR, phoneVariantsBR } from '../_shared/phone.ts'
 
 // cadence-webhook (Automações · gatilho 'webhook'). Público, auth pelo webhook_token
 // da automação (body.webhook_token ou ?token=). Payload { phone (obrig.), name? }.
@@ -45,7 +45,12 @@ Deno.serve(async (req) => {
       .from('leads')
       .select('id')
       .eq('company_id', cadence.company_id)
-      .eq('phone', phone)
+      // Com e sem o 9º digito (VEL-92); duas formas no banco: vale o mais antigo
+      // (empate de created_at desempata pelo id).
+      .in('phone', phoneVariantsBR(phone))
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
+      .limit(1)
       .maybeSingle()
     if (!lead) return json({ ok: true, ignored: 'lead_not_found' }, corsHeaders)
 

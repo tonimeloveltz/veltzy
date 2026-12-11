@@ -2,6 +2,7 @@ import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-
 import { resolvePipelineByOrigin, type OriginIdentifiers, type ResolvedPipeline } from './resolve-pipeline-by-origin.ts'
 import { buildDealName } from './deal-name.ts'
 import { isOptOutMessage } from './optout-detect.ts'
+import { phoneVariantsBR } from './phone.ts'
 
 // --- Tipos ---
 
@@ -108,12 +109,18 @@ export async function handleInboundMessage(params: InboundParams): Promise<Inbou
   }
   const resolved = await resolvePipelineByOrigin(supabase, params.companyId, origin)
 
-  // 1. Buscar lead existente
+  // 1. Buscar lead existente. Casa o celular com e sem o 9º digito (VEL-92): o
+  //    WhatsApp devolve conta antiga sem o 9 e o lead pode ter sido cadastrado com.
+  //    Se as duas formas existirem (duplicata antiga), vale o lead mais antigo; mesmo
+  //    created_at (importacao em lote) desempata pelo id, para a escolha nao variar.
   let { data: lead } = await supabase
     .from('leads')
     .select('id, assigned_to, avatar_url, name, whatsapp_instance_name, cloud_api_number_id, whatsapp_provider, email, instagram_handle, company_name, tags')
     .eq('company_id', params.companyId)
-    .eq('phone', params.phone)
+    .in('phone', phoneVariantsBR(params.phone))
+    .order('created_at', { ascending: true })
+    .order('id', { ascending: true })
+    .limit(1)
     .maybeSingle()
 
   // Atualizar nome se veio senderName e lead nao tem nome

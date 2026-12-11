@@ -13,8 +13,30 @@ export const normalizePhoneBR = (phone: string): string => {
   return digits
 }
 
-// Copia EXATA de src/lib/phone.ts (DDDS_VALIDOS, toLocalDigits, isValidPhoneBR):
-// o servidor valida com a mesma regra do front. Mudou la, muda aqui.
+/**
+ * Formas equivalentes de um celular BR: com e sem o 9º digito (VEL-92).
+ * Recebe o telefone como esta gravado (so digitos, com 55). Qualquer outra coisa
+ * (fixo, LID do Meta, 'ig_...', vazio) volta sozinha, sem variante.
+ *   '5533998352607' -> ['5533998352607', '553398352607']
+ *   '553398352607'  -> ['553398352607', '5533998352607']
+ *   '551133334444'  -> ['551133334444']
+ */
+export const phoneVariantsBR = (phone: string): string[] => {
+  if (!/^55\d{10,11}$/.test(phone)) return [phone]
+  const ddd = phone.slice(2, 4)
+  const sub = phone.slice(4)
+  if (sub.length === 9 && sub[0] === '9' && '6789'.includes(sub[1])) {
+    return [phone, `55${ddd}${sub.slice(1)}`]
+  }
+  if (sub.length === 8 && '6789'.includes(sub[0])) {
+    return [phone, `55${ddd}9${sub}`]
+  }
+  return [phone]
+}
+
+// Copia EXATA de src/lib/phone.ts (DDDS_VALIDOS, toLocalDigits, isValidPhoneBR,
+// phoneVariantsBR): o servidor valida com a mesma regra do front. Mudou la, muda aqui.
+// addNinthDigitBR NAO vem para ca: telefone do WhatsApp fica como chegou.
 
 /** DDDs brasileiros que realmente existem. Lista fechada: faixa 11-99 NAO serve. */
 export const DDDS_VALIDOS: ReadonlySet<string> = new Set([
@@ -40,6 +62,7 @@ const toLocalDigits = (value: string): string => {
 /**
  * Valida telefone brasileiro. Aceita entrada com ou sem o 55 na frente e com ou
  * sem mascara. DDD em DDDS_VALIDOS; celular: 9 digitos comecando em 9;
+ * celular antigo: 8 digitos comecando em 6, 7, 8 ou 9;
  * fixo: 8 digitos comecando em 2, 3, 4 ou 5. Vazio e invalido.
  */
 export const isValidPhoneBR = (value: string): boolean => {
@@ -49,6 +72,9 @@ export const isValidPhoneBR = (value: string): boolean => {
   if (!DDDS_VALIDOS.has(ddd)) return false
   const sub = local.slice(2)
   const celular = sub.length === 9 && sub[0] === '9'
+  // Celular no formato antigo (antes do 9º digito): 8 digitos comecando em 6-9.
+  // E como o WhatsApp registra contas antigas fora de SP/RJ/ES (VEL-92).
+  const celularAntigo = sub.length === 8 && ['6', '7', '8', '9'].includes(sub[0])
   const fixo = sub.length === 8 && ['2', '3', '4', '5'].includes(sub[0])
-  return celular || fixo
+  return celular || celularAntigo || fixo
 }

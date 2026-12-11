@@ -9,6 +9,7 @@ const DEFAULT_RATES: Record<number, number> = {
 }
 
 interface ForecastByStage {
+  /** Nome normalizado: etapas de mesmo nome em pipelines diferentes viram uma linha. */
   stage_id: string
   stage_name: string
   leads_count: number
@@ -20,6 +21,12 @@ interface ForecastResult {
   total: number
   byStage: ForecastByStage[]
 }
+
+const stripAccents = (name: string) => name.normalize('NFD').replace(/\p{Diacritic}/gu, '')
+
+const stageKey = (name: string) => stripAccents(name).trim().replace(/\s+/g, ' ').toLowerCase()
+
+const hasAccents = (name: string) => stripAccents(name) !== name
 
 export const calculateForecast = (
   deals: DealWithLead[],
@@ -33,6 +40,7 @@ export const calculateForecast = (
   const stageMap = new Map(stages.map((s) => [s.id, s]))
 
   const byStageMap = new Map<string, ForecastByStage>()
+  const positionMap = new Map<string, number>()
 
   for (const deal of activeDeals) {
     if (!deal.stage_id) continue
@@ -47,23 +55,28 @@ export const calculateForecast = (
     const dealValue = deal.value ?? 0
     const weighted = dealValue * (probability / 100)
 
-    const existing = byStageMap.get(deal.stage_id)
+    const key = stageKey(stage.name)
+    const existing = byStageMap.get(key)
     if (existing) {
       existing.leads_count++
       existing.value += weighted
+      // Entre "Negociacao" e "Negociação", mostra a grafia acentuada.
+      if (!hasAccents(existing.stage_name) && hasAccents(stage.name)) existing.stage_name = stage.name
+      positionMap.set(key, Math.min(positionMap.get(key) ?? stage.position, stage.position))
     } else {
-      byStageMap.set(deal.stage_id, {
-        stage_id: deal.stage_id,
-        stage_name: stage.name,
+      byStageMap.set(key, {
+        stage_id: key,
+        stage_name: stage.name.trim(),
         leads_count: 1,
         probability,
         value: weighted,
       })
+      positionMap.set(key, stage.position)
     }
   }
 
   const byStage = Array.from(byStageMap.values()).sort(
-    (a, b) => (stageMap.get(a.stage_id)?.position ?? 0) - (stageMap.get(b.stage_id)?.position ?? 0)
+    (a, b) => (positionMap.get(a.stage_id) ?? 0) - (positionMap.get(b.stage_id) ?? 0)
   )
 
   const total = byStage.reduce((sum, s) => sum + s.value, 0)

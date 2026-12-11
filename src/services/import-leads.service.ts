@@ -1,7 +1,7 @@
 import { veltzy } from '@/lib/supabase'
 import type { LeadTemperature, PipelineStage, LeadSourceRecord, Pipeline, Profile, DealStatus } from '@/types/database'
 import type { LeadField } from '@/lib/csv-parser'
-import { normalizePhoneBR } from '@/lib/phone'
+import { normalizePhoneBR, addNinthDigitBR, phoneVariantsBR } from '@/lib/phone'
 import { resolveWhatsAppInstance } from '@/services/leads.service'
 import {
   buildLeadUpdateSuggestion,
@@ -71,7 +71,8 @@ const parseBrNumber = (value: string): number | undefined => {
 const normalizeText = (text: string): string =>
   text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/\s+/g, ' ')
 
-const normalizePhone = normalizePhoneBR
+// Telefone da planilha e digitado por pessoa: celular antigo ganha o 9 (VEL-92).
+const normalizePhone = (value: string): string => addNinthDigitBR(normalizePhoneBR(value))
 
 /** Nome completo da linha importada (nome + sobrenome), para o nome do negocio. */
 export const fullImportName = (row: Pick<ImportableRow, 'name' | 'last_name'>): string =>
@@ -197,14 +198,26 @@ const translateDbError = (message: string): string => {
 const BATCH_SIZE = 50
 
 export const checkDuplicates = async (companyId: string, phones: string[]): Promise<Map<string, ExistingLead>> => {
+  // Casa com e sem o 9º digito (VEL-92): o lead pode estar gravado na outra forma.
+  const variantsOf = new Map(phones.map((p) => [p, phoneVariantsBR(p)]))
+  const allVariants = [...new Set([...variantsOf.values()].flat())]
   const { data } = await veltzy()
     .from('leads')
     .select('id, phone, name, email')
     .eq('company_id', companyId)
-    .in('phone', phones)
+    .in('phone', allVariants)
+    .order('created_at', { ascending: true })
+    .order('id', { ascending: true })
+  // Volta indexado pelo telefone da planilha. `data` vem do mais antigo para o mais
+  // novo (empate de created_at desempata pelo id, igual ao inbound), entao o
+  // primeiro lead que casa com as variantes e o mais antigo.
   const map = new Map<string, ExistingLead>()
   for (const d of (data ?? []) as (ExistingLead & { phone: string })[]) {
-    if (!map.has(d.phone)) map.set(d.phone, { id: d.id, name: d.name, email: d.email })
+    for (const [phone, variants] of variantsOf) {
+      if (!map.has(phone) && variants.includes(d.phone)) {
+        map.set(phone, { id: d.id, name: d.name, email: d.email })
+      }
+    }
   }
   return map
 }
