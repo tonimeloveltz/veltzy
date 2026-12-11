@@ -9,7 +9,8 @@ const actionLabels: Record<string, string> = {
   assigned: 'Atribuiu',
   queue_distributed: 'Distribuiu da fila',
   status_changed: 'Mudou status',
-  value_changed: 'Mudou valor'
+  value_changed: 'Mudou valor',
+  lead_merged: 'Juntou contatos',
 }
 
 const ActivityLogsDashboard = () => {
