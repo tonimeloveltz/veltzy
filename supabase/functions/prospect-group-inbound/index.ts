@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getCorsHeaders } from '../_shared/cors.ts'
-import { normalizePhoneBR } from '../_shared/phone.ts'
+import { normalizePhoneBR, phoneVariantsBR } from '../_shared/phone.ts'
 import { isOptOutMessage } from '../_shared/optout-detect.ts'
 import { handleInboundMessage } from '../_shared/lead-inbound-handler.ts'
 import { prefilterGroupMessage } from '../_shared/prospect-prefilter.ts'
@@ -134,9 +134,11 @@ Deno.serve(async (req) => {
       if (author.phone) {
         // person_key PADRONIZADO = sha256(phone normalizado) em todo lugar (prefilter +
         // responded-update + dm-send/reserva). O vinculo com o lead vive em signal.lead_id.
-        const { data: lead } = await supabase
-          .from('leads').select('marketing_opt_out').eq('company_id', companyId).eq('phone', author.phone).maybeSingle()
-        leadOptedOut = lead?.marketing_opt_out === true
+        // Com e sem o 9º digito (VEL-92): opt-out em QUALQUER forma do numero bloqueia.
+        const { data: variantLeads } = await supabase
+          .from('leads').select('marketing_opt_out')
+          .eq('company_id', companyId).in('phone', phoneVariantsBR(author.phone))
+        leadOptedOut = (variantLeads ?? []).some((l) => l.marketing_opt_out === true)
         const personKey = await sha256Hex(normalizePhoneBR(author.phone))
         const { data: contacted } = await supabase
           .from('prospect_contacted').select('id').eq('company_id', companyId).eq('person_key', personKey).maybeSingle()
