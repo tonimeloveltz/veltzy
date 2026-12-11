@@ -207,8 +207,10 @@ export const checkDuplicates = async (companyId: string, phones: string[]): Prom
     .eq('company_id', companyId)
     .in('phone', allVariants)
     .order('created_at', { ascending: true })
+    .order('id', { ascending: true })
   // Volta indexado pelo telefone da planilha. `data` vem do mais antigo para o mais
-  // novo, entao o primeiro lead que casa com as variantes e o mais antigo.
+  // novo (empate de created_at desempata pelo id, igual ao inbound), entao o
+  // primeiro lead que casa com as variantes e o mais antigo.
   const map = new Map<string, ExistingLead>()
   for (const d of (data ?? []) as (ExistingLead & { phone: string })[]) {
     for (const [phone, variants] of variantsOf) {

@@ -45,9 +45,11 @@ Deno.serve(async (req) => {
       .from('leads')
       .select('id')
       .eq('company_id', cadence.company_id)
-      // Com e sem o 9º digito (VEL-92); duas formas no banco: vale o mais antigo.
+      // Com e sem o 9º digito (VEL-92); duas formas no banco: vale o mais antigo
+      // (empate de created_at desempata pelo id).
       .in('phone', phoneVariantsBR(phone))
       .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
       .limit(1)
       .maybeSingle()
     if (!lead) return json({ ok: true, ignored: 'lead_not_found' }, corsHeaders)
