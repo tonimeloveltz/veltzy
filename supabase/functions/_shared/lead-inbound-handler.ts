@@ -111,13 +111,15 @@ export async function handleInboundMessage(params: InboundParams): Promise<Inbou
 
   // 1. Buscar lead existente. Casa o celular com e sem o 9º digito (VEL-92): o
   //    WhatsApp devolve conta antiga sem o 9 e o lead pode ter sido cadastrado com.
-  //    Se as duas formas existirem (duplicata antiga), vale o lead mais antigo.
+  //    Se as duas formas existirem (duplicata antiga), vale o lead mais antigo; mesmo
+  //    created_at (importacao em lote) desempata pelo id, para a escolha nao variar.
   let { data: lead } = await supabase
     .from('leads')
     .select('id, assigned_to, avatar_url, name, whatsapp_instance_name, cloud_api_number_id, whatsapp_provider, email, instagram_handle, company_name, tags')
     .eq('company_id', params.companyId)
     .in('phone', phoneVariantsBR(params.phone))
     .order('created_at', { ascending: true })
+    .order('id', { ascending: true })
     .limit(1)
     .maybeSingle()
 

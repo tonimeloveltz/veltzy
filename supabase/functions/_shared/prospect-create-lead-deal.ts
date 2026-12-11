@@ -39,9 +39,11 @@ export async function prospectCreateLeadDeal(input: CreateLeadDealInput): Promis
     .from('leads')
     .select('id, name, tags')
     .eq('company_id', input.companyId)
-    // Com e sem o 9º digito (VEL-92); duas formas no banco: vale o mais antigo.
+    // Com e sem o 9º digito (VEL-92); duas formas no banco: vale o mais antigo
+    // (empate de created_at desempata pelo id).
     .in('phone', phoneVariantsBR(input.phone))
     .order('created_at', { ascending: true })
+    .order('id', { ascending: true })
     .limit(1)
     .maybeSingle()
 
