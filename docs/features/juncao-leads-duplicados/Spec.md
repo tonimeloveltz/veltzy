@@ -537,7 +537,7 @@ select 'duplicado apagado' as checagem,
        not exists (select 1 from veltzy.leads where id = '00000000-0000-4000-8000-000000000092') as ok
 union all select 'telefone final sem o 9', (select phone from k) = '556790000001'
 union all select 'email herdado', (select email from k) = 'dup.vel92@exemplo.com'
-union all select 'tag unida', 'vel92-dup' = any ((select tags from k))
+union all select 'tag unida', exists (select 1 from k where 'vel92-dup' = any (k.tags))
 union all select 'opt-out herdado', (select marketing_opt_out from k)
 union all select 'observacao herdada', (select observations from k) like '%observacao do duplicado%'
 union all select 'mensagem movida', exists (select 1 from veltzy.messages

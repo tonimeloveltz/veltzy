@@ -316,12 +316,15 @@ export async function handleInboundMessage(params: InboundParams): Promise<Inbou
     await revokeMarketingConsents(supabase, params.companyId, lead.id)
   }
 
-  // 6. Transcricao de audio (async, nao bloqueia)
+  // 6. Transcricao de audio (async, nao bloqueia o salvamento)
   // Roteada pela edge ai-transcribe do Hub, que detem a chave, decide acesso
   // (check_ai_access) e loga o custo por empresa. Nota: usa fileUrl original
   // (ainda valida neste momento).
+  // A promise fica guardada: se a IA estiver ligada no lead, o dispatch do SDR
+  // (passo 7) espera o texto
+  let transcription: Promise<string | null> | null = null
   if ((params.messageType === 'audio') && params.fileUrl && savedMessage?.id) {
-    transcribeAudio(
+    transcription = transcribeAudio(
       supabase,
       params.supabaseUrl,
       params.supabaseKey,
@@ -346,7 +349,16 @@ export async function handleInboundMessage(params: InboundParams): Promise<Inbou
         .eq('id', lead.id)
         .single()
 
-      if (leadFull?.is_ai_active) {
+      // Audio: espera a transcricao (so aqui, com a IA ligada). Sem texto
+      // aproveitavel, nao aciona o SDR: ele nao tem o que responder.
+      const sdrContent = leadFull?.is_ai_active
+        ? resolveSdrContent(params.content, transcription ? await transcription : null)
+        : null
+      if (leadFull?.is_ai_active && sdrContent === null) {
+        console.log(`[lead-inbound] SDR nao acionado para lead ${lead.id}: mensagem ${params.messageType} sem texto`)
+      }
+
+      if (leadFull?.is_ai_active && sdrContent !== null) {
         // Verificar se pipeline tem agent_profile v2 ativo.
         //
         // O pipeline vem de `resolved` (:97), nao mais do contato: a coluna saiu
@@ -380,7 +392,7 @@ export async function handleInboundMessage(params: InboundParams): Promise<Inbou
             body: JSON.stringify({
               leadId: lead.id,
               companyId: params.companyId,
-              messageContent: params.content,
+              messageContent: sdrContent,
               messageType: params.messageType,
               pipelineId: resolved.pipelineId,
               instanceName: params.instanceName,
@@ -394,7 +406,7 @@ export async function handleInboundMessage(params: InboundParams): Promise<Inbou
             body: JSON.stringify({
               leadId: lead.id,
               companyId: params.companyId,
-              messageContent: params.content,
+              messageContent: sdrContent,
               conversationHistory: [],
               // O sdr-ai nao le mais `leads.pipeline_id` (coluna removida na
               // Onda 4): recebe o pipeline daqui. Este e o unico chamador do
@@ -755,6 +767,17 @@ export function decideTranscriptionUpdate(
   return { apply: false, reason: 'empty_text' }
 }
 
+/**
+ * Texto que o SDR recebe. A transcricao, quando existe, vence o `content` (que
+ * no audio chega vazio). Sem texto nenhum, null: nao ha o que responder.
+ * Funcao pura (testavel sem a edge).
+ */
+export function resolveSdrContent(content: string | null | undefined, transcript: string | null): string | null {
+  const text = transcript?.trim() ? transcript : content
+  return text && text.trim().length > 0 ? text : null
+}
+
+/** Devolve o texto transcrito, ou null se a transcricao foi pulada ou falhou. */
 async function transcribeAudio(
   supabase: SupabaseClient,
   supabaseUrl: string,
@@ -763,7 +786,7 @@ async function transcribeAudio(
   leadId: string | null,
   audioUrl: string,
   messageId: string,
-): Promise<void> {
+): Promise<string | null> {
   try {
     const audioResponse = await fetch(audioUrl)
     const audioBuffer = await audioResponse.arrayBuffer()
@@ -789,11 +812,13 @@ async function transcribeAudio(
     const decision = decideTranscriptionUpdate(res.status, body)
     if (decision.apply) {
       await supabase.from('messages').update({ content: decision.text }).eq('id', messageId)
-    } else {
-      console.log(`Transcription skipped for message ${messageId}: ${decision.reason}`)
+      return decision.text
     }
+    console.log(`Transcription skipped for message ${messageId}: ${decision.reason}`)
+    return null
   } catch (err) {
     console.error('Transcription failed:', err)
+    return null
   }
 }
 
