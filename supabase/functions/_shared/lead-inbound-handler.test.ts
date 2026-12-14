@@ -1,5 +1,5 @@
 import { assertEquals } from 'jsr:@std/assert@1'
-import { buildLeadCadastroInsert, decideTranscriptionUpdate, revokeMarketingConsents } from './lead-inbound-handler.ts'
+import { buildLeadCadastroInsert, decideTranscriptionUpdate, resolveSdrContent, revokeMarketingConsents } from './lead-inbound-handler.ts'
 
 Deno.test('decideTranscriptionUpdate: ok com texto -> aplica', () => {
   const d = decideTranscriptionUpdate(200, { ok: true, data: { text: 'ola mundo' } })
@@ -80,4 +80,19 @@ Deno.test('revokeMarketingConsents: carimba revogado_em so nos de marketing ativ
 Deno.test('revokeMarketingConsents: erro do banco nao lanca', async () => {
   const { client } = fakeClient({ error: { message: 'boom' } })
   await revokeMarketingConsents(client as unknown as Parameters<typeof revokeMarketingConsents>[0], 'co1', 'lead1')
+})
+
+Deno.test('resolveSdrContent: texto comum, sem transcricao -> o proprio texto', () => {
+  assertEquals(resolveSdrContent('quero saber o preco', null), 'quero saber o preco')
+})
+
+Deno.test('resolveSdrContent: audio transcrito -> texto da transcricao', () => {
+  assertEquals(resolveSdrContent('', 'oi, tudo bem?'), 'oi, tudo bem?')
+  assertEquals(resolveSdrContent(null, 'oi, tudo bem?'), 'oi, tudo bem?')
+})
+
+Deno.test('resolveSdrContent: audio sem transcricao -> null (SDR nao e acionado)', () => {
+  assertEquals(resolveSdrContent('', null), null)
+  assertEquals(resolveSdrContent(undefined, null), null)
+  assertEquals(resolveSdrContent('   ', '  '), null)
 })
