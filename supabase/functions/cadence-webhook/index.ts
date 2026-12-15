@@ -35,7 +35,7 @@ Deno.serve(async (req) => {
 
     // Gate por empresa.
     const { data: company } = await publicDb.from('companies').select('features').eq('id', cadence.company_id).single()
-    if (((company?.features ?? {}) as Record<string, unknown>).mkt_ativo_enabled !== true) {
+    if (((company?.features ?? {}) as Record<string, unknown>).automations_enabled !== true) {
       return json({ ok: true, ignored: 'disabled' }, corsHeaders)
     }
 

@@ -37,12 +37,12 @@ Deno.serve(async (req) => {
     }
 
     let advanced = 0, cancelled = 0, completed = 0, executed = 0, failed = 0, skipped = 0
-    // Gate mkt_ativo_enabled por-empresa (à prova de bypass; cache p/ evitar N+1).
+    // Gate automations_enabled por-empresa (à prova de bypass; cache p/ evitar N+1).
     const flagCache = new Map<string, boolean>()
     const isMktAtivoOn = async (companyId: string): Promise<boolean> => {
       if (flagCache.has(companyId)) return flagCache.get(companyId)!
       const { data } = await publicDb.from('companies').select('features').eq('id', companyId).single()
-      const on = ((data?.features ?? {}) as Record<string, unknown>).mkt_ativo_enabled === true
+      const on = ((data?.features ?? {}) as Record<string, unknown>).automations_enabled === true
       flagCache.set(companyId, on)
       return on
     }
@@ -234,7 +234,7 @@ async function executeStep(
     }
     case 'generate_ai': {
       // GATE DE CUSTO: só chama a IA se a empresa optou (ai_msg_enabled). Off = pula
-      // o passo (não chama o Hub), custo ZERO. É adicional ao gate mkt_ativo_enabled.
+      // o passo (não chama o Hub), custo ZERO. É adicional ao gate automations_enabled.
       const { data: company } = await publicDb.from('companies').select('features').eq('id', companyId).single()
       if (((company?.features ?? {}) as Record<string, unknown>).ai_msg_enabled !== true) {
         console.log(`[process-cadences] generate_ai pulado (ai_not_enabled) company=${companyId}`)

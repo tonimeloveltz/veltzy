@@ -81,7 +81,7 @@ export default function CadenciasPage() {
   const { data: cadences, isLoading } = useCadences()
   const toggle = useToggleCadence()
 
-  if (!features?.mkt_ativo_enabled) {
+  if (features?.automations_enabled !== true) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 py-24 text-center">
         <AlertCircle className="h-10 w-10 text-muted-foreground" />

@@ -27,7 +27,7 @@ import { useRoles } from '@/hooks/use-roles'
 import { useToggleAvailability } from '@/hooks/use-sellers'
 import { useTeamMembers } from '@/hooks/use-team'
 import { useMyTaskCounts } from '@/hooks/use-tasks'
-import { useFeatureFlag } from '@/hooks/use-feature-flag'
+import { useCompanyFeature } from '@/hooks/use-company-feature'
 import { useThemeSettings } from '@/hooks/use-theme-settings'
 import { ThemeToggle } from '@/components/layout/theme-toggle'
 import { NotificationCenter } from '@/components/shared/notification-center'
@@ -70,7 +70,12 @@ const SidebarContent = ({ onNavigate }: SidebarContentProps) => {
   const toggle = useToggleAvailability()
   const { data: members } = useTeamMembers()
   const { data: taskCounts } = useMyTaskCounts()
-  const isSdrAgentV2 = useFeatureFlag('sdr_agent_v2')
+  const isSdrAgentV2 = useCompanyFeature('sdr_agent_v2')
+  const dashboardOn = useCompanyFeature('dashboard_enabled')
+  const managementOn = useCompanyFeature('management_enabled')
+  const dealsOn = useCompanyFeature('deals_enabled')
+  const tasksOn = useCompanyFeature('tasks_enabled')
+  const automationsOn = useCompanyFeature('automations_enabled')
 
   const available = profile?.is_available ?? false
   const onlineMembers = members?.filter((m) => {
@@ -87,19 +92,19 @@ const SidebarContent = ({ onNavigate }: SidebarContentProps) => {
   // barrado dos itens gated por canAccessGestao/canAccessAdmin (false para ele), em
   // vez de cair num fallback implicito. Nao recebe auto-distribuicao (regra no hook).
   const navItems: NavItem[] = [
-    { label: 'Dashboard', href: '/', icon: LayoutDashboard },
+    { label: 'Dashboard', href: '/', icon: LayoutDashboard, visible: dashboardOn },
     { label: 'Pipeline', href: '/pipeline', icon: Kanban },
     { label: 'Inbox', href: '/inbox', icon: MessageSquare },
-    { label: 'Negócios', href: '/deals', icon: Handshake },
+    { label: 'Negócios', href: '/deals', icon: Handshake, visible: dealsOn },
     { label: 'Contatos', href: '/contatos', icon: Contact },
     { label: 'Eventos', href: '/eventos', icon: CalendarDays, visible: company?.features?.veltzy_events === true },
-    { label: 'Tarefas', href: '/tarefas', icon: ListTodo },
+    { label: 'Tarefas', href: '/tarefas', icon: ListTodo, visible: tasksOn },
     { label: 'SDR IA', href: '/sdr-ia', icon: Zap, visible: (canAccessAdmin || isManager) && isSdrAgentV2 },
     { label: 'Campanhas', href: '/campanhas', icon: Megaphone, visible: (canAccessAdmin || isManager) && !!company?.features?.mkt_ativo_enabled },
-    { label: 'Automações', href: '/automacoes', icon: Workflow, visible: (canAccessAdmin || isManager) && !!company?.features?.mkt_ativo_enabled },
+    { label: 'Automações', href: '/automacoes', icon: Workflow, visible: (canAccessAdmin || isManager) && automationsOn },
     { label: 'Prospecção', href: '/prospeccao', icon: Radar, visible: canAccessAdmin && !!company?.features?.prospect_groups_enabled },
     { label: 'Prospecção ativa', href: '/prospeccao-ativa', icon: Target, visible: (canAccessAdmin || isManager) && !!company?.features?.outbound_enabled },
-    { label: 'Gestão', href: '/gestao', icon: Users, visible: canAccessGestao },
+    { label: 'Gestão', href: '/gestao', icon: Users, visible: canAccessGestao && managementOn },
     { label: 'Admin', href: '/admin', icon: Shield, visible: canAccessAdmin },
     { label: 'Super Admin', href: '/super-admin', icon: Crown, visible: isSuperAdmin },
   ]

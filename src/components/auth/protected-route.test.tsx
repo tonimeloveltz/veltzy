@@ -33,7 +33,8 @@ const renderAt = (element: React.ReactNode) =>
     <MemoryRouter initialEntries={['/protegida']}>
       <Routes>
         <Route path="/protegida" element={element} />
-        <Route path="/dashboard" element={<div>PAGINA DASHBOARD</div>} />
+        <Route path="/" element={<div>PAGINA DASHBOARD</div>} />
+        <Route path="/pipeline" element={<div>PAGINA PIPELINE</div>} />
         <Route path="/acesso-negado" element={<div>ACESSO NEGADO</div>} />
         <Route path="/auth" element={<div>PAGINA AUTH</div>} />
       </Routes>
@@ -117,5 +118,19 @@ describe('ProtectedRoute + requireFeature (gate SDR IA)', () => {
     expect(screen.getByText('CONTEUDO PROTEGIDO')).toBeInTheDocument()
     // Sem requireFeature, o FeatureGate nao e montado (rules-of-hooks preservadas).
     expect(mockedStatus).not.toHaveBeenCalled()
+  })
+
+  it('flag OFF com featureRedirect: vai para o destino informado', () => {
+    setAuth(['seller'])
+    mockedStatus.mockReturnValue({ enabled: false, isLoading: false })
+
+    renderAt(
+      <ProtectedRoute requireFeature="dashboard_enabled" featureRedirect="/pipeline">
+        {CONTEUDO}
+      </ProtectedRoute>,
+    )
+
+    expect(screen.getByText('PAGINA PIPELINE')).toBeInTheDocument()
+    expect(screen.queryByText('CONTEUDO PROTEGIDO')).not.toBeInTheDocument()
   })
 })
