@@ -127,17 +127,17 @@ const App = () => {
                   </ProtectedRoute>
                 }
               >
-                <Route path="/" element={<DashboardPage />} />
+                <Route path="/" element={<ProtectedRoute requireFeature="dashboard_enabled" featureRedirect="/pipeline"><DashboardPage /></ProtectedRoute>} />
                 <Route path="/pipeline" element={<PipelinePage />} />
                 <Route path="/inbox" element={<InboxPage />} />
                 <Route path="/inbox/:leadId" element={<InboxPage />} />
-                <Route path="/tarefas" element={<TarefasPage />} />
-                <Route path="/deals" element={<DealsPage />} />
+                <Route path="/tarefas" element={<ProtectedRoute requireFeature="tasks_enabled"><TarefasPage /></ProtectedRoute>} />
+                <Route path="/deals" element={<ProtectedRoute requireFeature="deals_enabled"><DealsPage /></ProtectedRoute>} />
                 <Route path="/contatos" element={<ContatosPage />} />
                 {/* Gate de feature (veltzy_events) na propria pagina: mostra a tela de plano, nao redireciona. */}
                 <Route path="/eventos" element={<EventosPage />} />
                 <Route path="/eventos/:id" element={<EventoEditorPage />} />
-                <Route path="/gestao" element={<ProtectedRoute requireRole={['manager', 'admin', 'super_admin']}><GestaoPage /></ProtectedRoute>} />
+                <Route path="/gestao" element={<ProtectedRoute requireRole={['manager', 'admin', 'super_admin']} requireFeature="management_enabled"><GestaoPage /></ProtectedRoute>} />
                 {/* Aliases legados mantidos de proposito: preservam links salvos/bookmarks antigos. Nao remover. */}
                 <Route path="/sellers" element={<Navigate to="/gestao?tab=vendedores" replace />} />
                 <Route path="/settings" element={<Navigate to="/minha-conta" replace />} />
@@ -148,7 +148,7 @@ const App = () => {
                 <Route path="/campanhas/nova" element={<ProtectedRoute requireRole={['admin', 'manager', 'super_admin']}><CampanhaFormPage /></ProtectedRoute>} />
                 <Route path="/campanhas/:id/editar" element={<ProtectedRoute requireRole={['admin', 'manager', 'super_admin']}><CampanhaFormPage /></ProtectedRoute>} />
                 <Route path="/campanhas/:id" element={<ProtectedRoute requireRole={['admin', 'manager', 'super_admin']}><CampanhaDetalhePage /></ProtectedRoute>} />
-                <Route path="/automacoes" element={<ProtectedRoute requireRole={['admin', 'manager', 'super_admin']}><CadenciasPage /></ProtectedRoute>} />
+                <Route path="/automacoes" element={<ProtectedRoute requireRole={['admin', 'manager', 'super_admin']} requireFeature="automations_enabled"><CadenciasPage /></ProtectedRoute>} />
                 {/* Gate de feature (prospect_groups_enabled) e na propria pagina via company.features. */}
                 <Route path="/prospeccao" element={<ProtectedRoute requireRole={['admin', 'super_admin']}><ProspeccaoPage /></ProtectedRoute>} />
                 {/* Prospecção ativa: gate de feature (outbound_enabled) na propria pagina via company.features. Escrita so admin (RLS). */}
