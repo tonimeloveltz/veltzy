@@ -68,12 +68,12 @@ Deno.serve(async (req) => {
       .eq('trigger_event', 'recurring')
     if (!cadences || cadences.length === 0) return json({ processed: 0, started: 0 }, corsHeaders)
 
-    // Cache do gate por empresa (mkt_ativo_enabled) p/ não consultar companies repetido.
+    // Cache do gate por empresa (automations_enabled) p/ não consultar companies repetido.
     const gate = new Map<string, boolean>()
     const isEnabled = async (companyId: string) => {
       if (gate.has(companyId)) return gate.get(companyId)!
       const { data: c } = await publicDb.from('companies').select('features').eq('id', companyId).single()
-      const on = ((c?.features ?? {}) as Record<string, unknown>).mkt_ativo_enabled === true
+      const on = ((c?.features ?? {}) as Record<string, unknown>).automations_enabled === true
       gate.set(companyId, on)
       return on
     }

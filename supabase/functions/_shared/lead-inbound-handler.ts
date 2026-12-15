@@ -373,14 +373,14 @@ export async function handleInboundMessage(params: InboundParams): Promise<Inbou
             .maybeSingle()
 
           if (agentProfile?.is_active) {
-            // Agent profile ativo: checar feature flag sdr_agent_v2
-            const { data: flag } = await supabasePublic
-              .from('tenant_feature_flags')
-              .select('enabled')
-              .eq('company_id', params.companyId)
-              .eq('feature_key', 'sdr_agent_v2')
+            // Agent profile ativo: checar sdr_agent_v2 no catálogo do Hub
+            // (companies.features; padrão desligado, liga só com true).
+            const { data: companyRow } = await supabasePublic
+              .from('companies')
+              .select('features')
+              .eq('id', params.companyId)
               .maybeSingle()
-            useV2 = !!flag?.enabled
+            useV2 = ((companyRow?.features ?? {}) as Record<string, unknown>).sdr_agent_v2 === true
           }
         }
 

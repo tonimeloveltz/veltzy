@@ -5,7 +5,7 @@ import { leadMatchesConditions, type CadenceCondition } from '../_shared/cadence
 
 // start-cadences (mkt-ativo Corte B): START POR EVENTO. Chamada AO LADO do
 // run-automations (lead-inbound-handler etc.) — NÃO toca o run-automations core.
-// Dado {trigger, leadId, companyId, toStageId?, addedTags?}: gate mkt_ativo_enabled → cadências habilitadas
+// Dado {trigger, leadId, companyId, toStageId?, addedTags?}: gate automations_enabled → cadências habilitadas
 // com trigger_event=trigger → avalia trigger_conditions → cria cadence_run idempotente
 // (UNIQUE cadence_id,lead_id). O process-cadences (cron) avança os runs.
 // verify_jwt=false; auth no código (edges-seguranca): service_role/x-cron-secret do
@@ -35,8 +35,8 @@ Deno.serve(async (req) => {
     // GATE por-empresa (mesma flag da pegada mkt-ativo; à prova de bypass no server).
     const { data: company } = await publicDb
       .from('companies').select('features').eq('id', companyId).single()
-    if (((company?.features ?? {}) as Record<string, unknown>).mkt_ativo_enabled !== true) {
-      return json({ skipped: true, reason: 'mkt_ativo_not_enabled' }, corsHeaders)
+    if (((company?.features ?? {}) as Record<string, unknown>).automations_enabled !== true) {
+      return json({ skipped: true, reason: 'automations_not_enabled' }, corsHeaders)
     }
 
     const { data: cadences } = await veltzy
