@@ -419,6 +419,9 @@ verify_jwt = false
 [functions.check-whatsapp-health]
 verify_jwt = false
 
+[functions.whatsapp-connection-alerts]
+verify_jwt = false
+
 [functions.distribute-queue]
 verify_jwt = false
 
