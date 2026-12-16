@@ -27,6 +27,15 @@ export interface CompanyFeatures {
   veltzy_events?: boolean
   /** Prospecção ativa (Prospecta + IA qualifica e acha decisor). Ligada pelo Hub. Ausente = false. */
   outbound_enabled?: boolean
+  /** Catálogo do Hub, padrão LIGADO: ausente = ligado, só false desliga (ver use-company-feature). */
+  dashboard_enabled?: boolean
+  management_enabled?: boolean
+  deals_enabled?: boolean
+  tasks_enabled?: boolean
+  /** Automações (cadências). Separada de Campanhas. Padrão desligado: só true liga. */
+  automations_enabled?: boolean
+  /** SDR IA v2 (sdr-engine). Migrou de tenant_feature_flags. Padrão desligado. */
+  sdr_agent_v2?: boolean
 }
 
 // ---- mkt-ativo (disparo em massa / campanhas) ----

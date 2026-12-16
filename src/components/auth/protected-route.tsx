@@ -9,8 +9,10 @@ interface ProtectedRouteProps {
   skipCompanyCheck?: boolean
   requireRole?: AppRole[]
   requirePermission?: string
-  /** Quando setada, exige que a feature flag do tenant esteja habilitada (alem da role). */
+  /** Quando setada, exige que a chave do catálogo do Hub esteja ligada (alem da role). */
   requireFeature?: string
+  /** Para onde vai quem tem a chave desligada. Padrão: '/'. */
+  featureRedirect?: string
 }
 
 /**
@@ -22,9 +24,11 @@ interface ProtectedRouteProps {
  */
 const FeatureGate = ({
   feature,
+  redirectTo,
   children,
 }: {
   feature: string
+  redirectTo: string
   children: React.ReactNode
 }) => {
   const { enabled, isLoading } = useFeatureFlagStatus(feature)
@@ -38,7 +42,7 @@ const FeatureGate = ({
   }
 
   if (!enabled) {
-    return <Navigate to="/dashboard" replace />
+    return <Navigate to={redirectTo} replace />
   }
 
   return <>{children}</>
@@ -50,6 +54,7 @@ const ProtectedRoute = ({
   requireRole,
   requirePermission,
   requireFeature,
+  featureRedirect = '/',
 }: ProtectedRouteProps) => {
   const { user, company, roles, permissions, isLoading } = useAuthStore()
 
@@ -98,7 +103,7 @@ const ProtectedRoute = ({
   // FeatureGate (montado so aqui) para tratar o loading assincrono sem barrar
   // quem tem direito.
   if (requireFeature) {
-    return <FeatureGate feature={requireFeature}>{children}</FeatureGate>
+    return <FeatureGate feature={requireFeature} redirectTo={featureRedirect}>{children}</FeatureGate>
   }
 
   return <>{children}</>
