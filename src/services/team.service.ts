@@ -23,7 +23,68 @@ export const getMembers = async (companyId: string): Promise<ProfileWithRole[]> 
   }))
 }
 
-export const inviteMember = async (companyId: string, email: string, role: AppRole, invitedBy: string): Promise<CompanyInvite> => {
+// Conflito que barra o convite antes de criar linha ou mandar email:
+// 'member' a pessoa ja esta na equipe; 'pending' ja ha convite valido em aberto.
+export type InviteConflict =
+  | { kind: 'member' }
+  | { kind: 'pending'; invite: CompanyInvite }
+
+export class InviteConflictError extends Error {
+  readonly conflict: InviteConflict
+
+  constructor(conflict: InviteConflict) {
+    super(conflict.kind === 'member' ? 'Este email ja faz parte da equipe.' : 'Ja existe um convite pendente para este email.')
+    this.conflict = conflict
+  }
+}
+
+// ilike sem curinga: casa o email ignorando maiusculas, sem que '_' ou '%'
+// do endereco virem padrao.
+const exactIlike = (value: string) => value.replace(/[\\%_]/g, (c) => `\\${c}`)
+
+const findInviteConflict = async (companyId: string, email: string): Promise<InviteConflict | null> => {
+  const { data: member, error: memberError } = await supabase
+    .from('profiles')
+    .select('id')
+    .eq('company_id', companyId)
+    .ilike('email', exactIlike(email))
+    .limit(1)
+    .maybeSingle()
+  if (memberError) throw memberError
+  if (member) return { kind: 'member' }
+
+  const { data: pending, error: pendingError } = await supabase
+    .from('invitations')
+    .select('*')
+    .eq('company_id', companyId)
+    .ilike('email', exactIlike(email))
+    .eq('status', 'pending')
+    .gt('expires_at', new Date().toISOString())
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  if (pendingError) throw pendingError
+  if (pending) return { kind: 'pending', invite: pending }
+
+  return null
+}
+
+export const inviteMember = async (
+  companyId: string,
+  rawEmail: string,
+  role: AppRole,
+  invitedBy: string,
+  options: { resend?: boolean } = {},
+): Promise<CompanyInvite> => {
+  const email = rawEmail.trim().toLowerCase()
+
+  // Membro nunca recebe convite (aceitar trocaria o cargo atual). Convite
+  // pendente so e substituido quando o admin pede Reenviar.
+  const conflict = await findInviteConflict(companyId, email)
+  if (conflict && (conflict.kind === 'member' || !options.resend)) {
+    throw new InviteConflictError(conflict)
+  }
+
   // Verificar limite de usuarios
   const { data: limits } = await supabase.rpc('check_company_limits', {
     p_company_id: companyId,
@@ -38,7 +99,7 @@ export const inviteMember = async (companyId: string, email: string, role: AppRo
     .from('invitations')
     .update({ status: 'revoked' })
     .eq('company_id', companyId)
-    .eq('email', email)
+    .ilike('email', exactIlike(email))
     .eq('status', 'pending')
 
   // Nome da empresa e desnormalizado no convite: a pagina de aceite le sem
