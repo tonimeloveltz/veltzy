@@ -13,6 +13,8 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { useInviteMember } from '@/hooks/use-team'
+import { InviteConflictError, type InviteConflict } from '@/services/team.service'
+import { InviteConflictNotice } from './invite-conflict-notice'
 import { useCompanyLimits } from '@/hooks/use-company-limits'
 import type { AppRole } from '@/types/database'
 import { useState } from 'react'
@@ -33,6 +35,7 @@ const InviteMemberModal = ({ open, onClose }: InviteMemberModalProps) => {
   const inviteMember = useInviteMember()
   const { data: userLimits } = useCompanyLimits('users')
   const [inviteLink, setInviteLink] = useState<string | null>(null)
+  const [conflict, setConflict] = useState<{ data: InviteConflict; values: FormValues } | null>(null)
   const limitReached = userLimits && !userLimits.allowed
 
   const { register, handleSubmit, setValue, watch, reset, formState: { errors } } = useForm<FormValues>({
@@ -40,14 +43,22 @@ const InviteMemberModal = ({ open, onClose }: InviteMemberModalProps) => {
     defaultValues: { role: 'seller' },
   })
 
-  const onSubmit = async (values: FormValues) => {
-    const invite = await inviteMember.mutateAsync({ email: values.email, role: values.role as AppRole })
-    const link = `${window.location.origin}/aceitar-convite?token=${invite.token}`
-    setInviteLink(link)
+  const sendInvite = async (values: FormValues, resend = false) => {
+    try {
+      const invite = await inviteMember.mutateAsync({ email: values.email, role: values.role as AppRole, resend })
+      setConflict(null)
+      setInviteLink(`${window.location.origin}/aceitar-convite?token=${invite.token}`)
+    } catch (err) {
+      // Outros erros ja viram toast no hook; o modal segue aberto no formulario.
+      if (err instanceof InviteConflictError) setConflict({ data: err.conflict, values })
+    }
   }
+
+  const onSubmit = (values: FormValues) => sendInvite(values)
 
   const handleClose = () => {
     setInviteLink(null)
+    setConflict(null)
     reset()
     onClose()
   }
@@ -81,6 +92,14 @@ const InviteMemberModal = ({ open, onClose }: InviteMemberModalProps) => {
             <p className="text-xs text-muted-foreground">Link valido por 7 dias</p>
             <Button className="w-full" onClick={handleClose}>Fechar</Button>
           </div>
+        ) : conflict ? (
+          <InviteConflictNotice
+            conflict={conflict.data}
+            email={conflict.values.email.trim().toLowerCase()}
+            isResending={inviteMember.isPending}
+            onResend={() => sendInvite(conflict.values, true)}
+            onBack={() => setConflict(null)}
+          />
         ) : (
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             {limitReached && (
