@@ -14,6 +14,7 @@ import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { passwordSchema } from '@/lib/password-rules'
 import { PasswordChecklist } from '@/components/auth/password-checklist'
+import { InviteOtherCompanyCard } from '@/components/auth/invite-other-company-card'
 import type { Invitation } from '@/types/database'
 
 const registerSchema = z.object({
@@ -29,7 +30,7 @@ const registerSchema = z.object({
 
 type RegisterValues = z.infer<typeof registerSchema>
 
-type InviteState = 'loading' | 'valid' | 'invalid' | 'expired' | 'accepting' | 'accepted' | 'needs_register' | 'needs_login' | 'wrong_account'
+type InviteState = 'loading' | 'valid' | 'invalid' | 'expired' | 'accepting' | 'accepted' | 'needs_register' | 'needs_login' | 'wrong_account' | 'other_company'
 
 const roleLabels: Record<string, string> = {
   seller: 'Vendedor',
@@ -233,6 +234,16 @@ const AceitarConvitePage = () => {
     window.location.reload()
   }
 
+  // accept_invitation recusou porque a conta ja esta em outra empresa: o
+  // convite deixa de ser retomado automaticamente e a conta segue onde esta.
+  const isOtherCompany = (result: { code?: string } | null) => {
+    if (result?.code !== 'other_company') return false
+    localStorage.removeItem('pending_invite_token')
+    sessionStorage.removeItem('accepting_invite')
+    setState('other_company')
+    return true
+  }
+
   const acceptInvite = async () => {
     if (!invite) return
     setState('accepting')
@@ -246,6 +257,7 @@ const AceitarConvitePage = () => {
       })
 
       if (rpcError) throw rpcError
+      if (isOtherCompany(rpcResult)) return
       if (rpcResult && !rpcResult.success) {
         if (rpcResult.error?.includes('invalido') || rpcResult.error?.includes('expirado')) {
           setState('accepted')
@@ -306,6 +318,7 @@ const AceitarConvitePage = () => {
       })
 
       if (rpcError) throw rpcError
+      if (isOtherCompany(rpcResult)) return
       if (rpcResult && !rpcResult.success) {
         throw new Error(rpcResult.error ?? 'Erro ao aceitar convite')
       }
@@ -379,6 +392,7 @@ const AceitarConvitePage = () => {
       })
 
       if (rpcError) throw rpcError
+      if (isOtherCompany(rpcResult)) return
       if (rpcResult && !rpcResult.success) {
         throw new Error(rpcResult.error ?? 'Erro ao aceitar convite')
       }
@@ -453,6 +467,10 @@ const AceitarConvitePage = () => {
         </Card>
       </div>
     )
+  }
+
+  if (state === 'other_company') {
+    return <InviteOtherCompanyCard companyName={companyName} onContinue={() => navigate('/')} />
   }
 
   if (state === 'wrong_account') {

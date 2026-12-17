@@ -28,13 +28,17 @@ export const useInviteMember = () => {
   const userId = useAuthStore((s) => s.user?.id)
 
   return useMutation({
-    mutationFn: ({ email, role }: { email: string; role: AppRole }) =>
-      teamService.inviteMember(companyId!, email, role, userId!),
-    onSuccess: () => {
+    mutationFn: ({ email, role, resend }: { email: string; role: AppRole; resend?: boolean }) =>
+      teamService.inviteMember(companyId!, email, role, userId!, { resend }),
+    onSuccess: (_data, { resend }) => {
       queryClient.invalidateQueries({ queryKey: ['team-invites'] })
-      toast.success('Convite enviado!')
+      toast.success(resend ? 'Convite reenviado!' : 'Convite enviado!')
     },
-    onError: (err: Error) => toast.error(err.message),
+    // Conflito (membro ou convite pendente) aparece no proprio modal, sem toast.
+    onError: (err: Error) => {
+      if (err instanceof teamService.InviteConflictError) return
+      toast.error(err.message)
+    },
   })
 }
 
