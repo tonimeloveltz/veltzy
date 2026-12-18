@@ -1,7 +1,8 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getWhatsAppConfig, getActiveProvider } from '../_shared/whatsapp-config.ts'
 import { createProvider } from '../_shared/whatsapp-factory.ts'
-import { resolveInstanceName } from '../_shared/resolve-instance.ts'
+import { resolveInstanceName, listCompanyInstances } from '../_shared/resolve-instance.ts'
+import { pickSendProvider, type ActiveProvider } from '../_shared/active-provider.ts'
 import { resolveOutboundCloudApiNumber } from '../_shared/cloud-api-resolve.ts'
 import { normalizeWahaMessageId } from '../_shared/waha-message-id.ts'
 
@@ -108,8 +109,31 @@ Deno.serve(async (req) => {
     // --- Roteamento por provider (multi-provider V2) ---
     // Deriva o provider POR-LEAD (carimbado no inbound). Fallback para o provider
     // ativo da empresa cobre leads antigos (pre-multi-provider, whatsapp_provider NULL).
-    const activeProvider = (lead.whatsapp_provider as 'zapi' | 'evolution' | 'cloud_api' | 'waha' | null)
-      ?? await getActiveProvider(supabasePublic, companyId)
+    // Marca do contato so vale se a empresa ainda tem numero daquele provider: depois de
+    // trocar (ex.: Evolution apagada, agora WAHA) a marca antiga dava 400 "Configure seu numero".
+    const leadProvider = (lead.whatsapp_provider as ActiveProvider | null) ?? null
+    const companyProvider = await getActiveProvider(supabasePublic, companyId)
+    let leadProviderHasNumber = false
+    if (leadProvider && leadProvider !== companyProvider) {
+      if (leadProvider === 'evolution' || leadProvider === 'waha') {
+        const instances = await listCompanyInstances(supabasePublic, companyId, leadProvider)
+        // lista indisponivel (erro de leitura): mantem a marca, comportamento antigo
+        leadProviderHasNumber = instances === null || instances.length > 0
+      } else if (leadProvider === 'cloud_api') {
+        const { data: cloudNumber } = await supabase
+          .from('cloud_api_numbers')
+          .select('id')
+          .eq('company_id', companyId)
+          .eq('status', 'active')
+          .limit(1)
+          .maybeSingle()
+        leadProviderHasNumber = !!cloudNumber
+      }
+    }
+    const activeProvider = pickSendProvider(leadProvider, companyProvider, leadProviderHasNumber)
+    if (leadProvider && activeProvider !== leadProvider) {
+      console.log(`[whatsapp-send] contato marcado ${leadProvider} sem numero desse provider; enviando por ${activeProvider} (lead ${payload.leadId})`)
+    }
     const msgType = (payload.messageType ?? 'text') as 'text' | 'image' | 'audio' | 'video' | 'document'
 
     let instanceName: string | null = null

@@ -32,3 +32,19 @@ export function pickActiveProvider(
   if (currentOk) return null
   return PREFERENCE.find((p) => connected.has(p)) ?? null
 }
+
+/**
+ * Provider de ENVIO para um contato. O contato guarda o provider pelo qual entrou
+ * (leads.whatsapp_provider); se a empresa trocou de provider e nao tem mais nenhum numero
+ * daquele (ex.: instancia Evolution apagada, agora WAHA), seguir a marca dava 400
+ * "Configure seu numero". Nesse caso vale o provider ativo da empresa.
+ */
+export function pickSendProvider(
+  leadProvider: ActiveProvider | null,
+  companyProvider: ActiveProvider,
+  leadProviderHasNumber: boolean,
+): ActiveProvider {
+  if (!leadProvider || leadProvider === companyProvider) return companyProvider
+  if (leadProvider === 'zapi') return leadProvider // credencial unica, sem lista de numeros
+  return leadProviderHasNumber ? leadProvider : companyProvider
+}
