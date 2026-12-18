@@ -48,6 +48,7 @@ export const useWhatsAppStatus = () => {
           .from('waha_instances')
           .select('id')
           .eq('company_id', companyId!)
+          .eq('product', 'veltzy') // sessao WAHA do Lemya na mesma empresa nao conta
           .eq('status', 'connected')
           .limit(1)
           .maybeSingle()

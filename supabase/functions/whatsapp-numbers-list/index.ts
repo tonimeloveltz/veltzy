@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getCorsHeaders } from '../_shared/cors.ts'
+import { pickActiveProvider } from '../_shared/active-provider.ts'
 import { ehTokenDeAgente, respostaTokenDeAgente } from '../_shared/tokenAgente.ts'
 
 /**
@@ -92,6 +93,49 @@ async function resolveCompanyId(authHeader: string | null): Promise<{ companyId:
   return { companyId: profile.company_id }
 }
 
+/**
+ * Alinha companies.active_whatsapp_provider com o que esta conectado (ver _shared/active-provider.ts).
+ * Roda aqui porque esta lista e consultada exatamente onde o numero e conectado
+ * (onboarding com polling e Integracoes). Devolve o provider vigente.
+ */
+async function syncActiveProvider(
+  admin: ReturnType<typeof getAdminClient>,
+  companyId: string,
+  items: WhatsAppNumberItem[],
+): Promise<string | null> {
+  const { data: company } = await admin
+    .from('companies')
+    .select('active_whatsapp_provider')
+    .eq('id', companyId)
+    .single()
+  const current = (company?.active_whatsapp_provider as string | null) ?? null
+
+  let zapiConnected = false
+  if (current === 'zapi' || current === null) {
+    const { data: zapi } = await admin
+      .from('oauth_integrations')
+      .select('status')
+      .eq('company_id', companyId)
+      .eq('provider', 'zapi')
+      .maybeSingle()
+    zapiConnected = zapi?.status === 'connected'
+  }
+
+  const next = pickActiveProvider(current, items, zapiConnected)
+  if (!next) return current
+
+  // Guarda otimista: so troca se ninguem mudou o campo no meio (ex.: Hub).
+  let update = admin.from('companies').update({ active_whatsapp_provider: next }).eq('id', companyId)
+  update = current === null ? update.is('active_whatsapp_provider', null) : update.eq('active_whatsapp_provider', current)
+  const { error } = await update
+  if (error) {
+    console.error('[whatsapp-numbers-list] falha ao trocar provider ativo:', error.message)
+    return current
+  }
+  console.log(`[whatsapp-numbers-list] provider ativo ${current ?? 'null'} -> ${next} (company ${companyId})`)
+  return next
+}
+
 Deno.serve(async (req: Request) => {
   const cors = getCorsHeaders(req)
   const headers = { ...cors, 'Content-Type': 'application/json' }
@@ -175,10 +219,12 @@ Deno.serve(async (req: Request) => {
     }
 
     // WAHA (schema public, Hub-owned). Funil casa por session_name.
+    // So sessoes do Veltzy: a mesma empresa pode ter sessao WAHA do Lemya.
     const { data: waha } = await adminPublic
       .from('waha_instances')
       .select('session_name, phone_number, status')
       .eq('company_id', companyId)
+      .eq('product', 'veltzy')
     for (const n of waha ?? []) {
       items.push({
         provider: 'waha',
@@ -191,7 +237,9 @@ Deno.serve(async (req: Request) => {
       })
     }
 
-    return new Response(JSON.stringify({ numbers: items }), { headers })
+    const activeProvider = await syncActiveProvider(adminPublic, companyId, items)
+
+    return new Response(JSON.stringify({ numbers: items, activeProvider }), { headers })
   } catch (err) {
     console.error('[whatsapp-numbers-list] erro:', err)
     return new Response(JSON.stringify({ error: 'Erro interno' }), { status: 500, headers })

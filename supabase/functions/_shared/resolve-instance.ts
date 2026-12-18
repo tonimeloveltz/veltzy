@@ -54,6 +54,7 @@ export async function listCompanyInstances(
       .from('waha_instances')
       .select('session_name, status')
       .eq('company_id', companyId)
+      .eq('product', 'veltzy') // a empresa pode ter sessao WAHA do Lemya: nunca enviar por ela
     if (error || !data) return null
     return data.map((r: { session_name: string; status: string | null }) => ({ name: r.session_name, status: r.status }))
   }
