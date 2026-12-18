@@ -28,15 +28,22 @@ async function getAuthHeaders(): Promise<Record<string, string>> {
   }
 }
 
-/** Lista unificada dos numeros dos 3 providers (agregador com credencial de servidor, filtra company). */
-export async function listWhatsAppNumbers(): Promise<WhatsAppNumberItem[]> {
+export interface WhatsAppNumbersResult {
+  numbers: WhatsAppNumberItem[]
+  /** companies.active_whatsapp_provider apos o alinhamento automatico feito pelo servidor */
+  activeProvider: string | null
+}
+
+/** Lista unificada dos numeros dos 3 providers (agregador com credencial de servidor, filtra company).
+ *  O servidor tambem alinha o provider ativo da empresa com o que esta conectado. */
+export async function listWhatsAppNumbersWithProvider(): Promise<WhatsAppNumbersResult> {
   const res = await fetch(NUMBERS_URL, { method: 'GET', headers: await getAuthHeaders() })
   if (!res.ok) {
     const err = await res.json().catch(() => ({}))
     throw new Error(err.error ?? 'Erro ao carregar numeros de WhatsApp')
   }
-  const body = await res.json() as { numbers: WhatsAppNumberItem[] }
-  return body.numbers ?? []
+  const body = await res.json() as { numbers?: WhatsAppNumberItem[]; activeProvider?: string | null }
+  return { numbers: body.numbers ?? [], activeProvider: body.activeProvider ?? null }
 }
 
 export interface WahaSessionResult {
