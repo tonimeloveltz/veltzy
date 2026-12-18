@@ -1,5 +1,5 @@
 import { assertEquals } from 'jsr:@std/assert@1'
-import { pickActiveProvider } from './active-provider.ts'
+import { pickActiveProvider, pickSendProvider } from './active-provider.ts'
 
 Deno.test('pickActiveProvider: zapi sem integracao + WAHA conectado -> waha', () => {
   assertEquals(pickActiveProvider('zapi', [{ provider: 'waha', status: 'connected' }], false), 'waha')
@@ -37,4 +37,20 @@ Deno.test('pickActiveProvider: varios conectados segue a preferencia', () => {
     { provider: 'waha', status: 'connected' },
     { provider: 'cloud_api', status: 'connected' },
   ], false), 'cloud_api')
+})
+
+Deno.test('pickSendProvider: contato sem marca usa o da empresa', () => {
+  assertEquals(pickSendProvider(null, 'waha', false), 'waha')
+})
+
+Deno.test('pickSendProvider: marca evolution sem numero evolution na empresa -> provider da empresa', () => {
+  assertEquals(pickSendProvider('evolution', 'waha', false), 'waha')
+})
+
+Deno.test('pickSendProvider: marca com numero ainda existente e respeitada', () => {
+  assertEquals(pickSendProvider('cloud_api', 'waha', true), 'cloud_api')
+})
+
+Deno.test('pickSendProvider: marca zapi segue como esta', () => {
+  assertEquals(pickSendProvider('zapi', 'waha', false), 'zapi')
 })
