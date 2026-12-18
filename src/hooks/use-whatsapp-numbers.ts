@@ -1,8 +1,9 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useAuthStore } from '@/stores/auth.store'
+import type { WhatsAppProviderType } from '@/types/database'
 import {
-  listWhatsAppNumbers,
+  listWhatsAppNumbersWithProvider,
   disconnectNumber,
   disconnectCloudApiNumber,
   deleteNumber,
@@ -18,10 +19,21 @@ interface UseWhatsAppNumbersOptions {
 
 export function useWhatsAppNumbers({ enabled = true, refetchInterval }: UseWhatsAppNumbersOptions = {}) {
   const companyId = useAuthStore((s) => s.company?.id)
+  const queryClient = useQueryClient()
 
   return useQuery({
     queryKey: ['whatsapp-numbers', companyId],
-    queryFn: listWhatsAppNumbers,
+    queryFn: async () => {
+      const { numbers, activeProvider } = await listWhatsAppNumbersWithProvider()
+      // O servidor pode ter trocado o provider ativo (numero recem-conectado): reflete na
+      // empresa logada e refaz o status do inbox, sem esperar novo login.
+      const { company, setCompany } = useAuthStore.getState()
+      if (company && activeProvider && company.active_whatsapp_provider !== activeProvider) {
+        setCompany({ ...company, active_whatsapp_provider: activeProvider as WhatsAppProviderType })
+        queryClient.invalidateQueries({ queryKey: ['whatsapp-status'] })
+      }
+      return numbers
+    },
     enabled: !!companyId && enabled,
     staleTime: 30_000,
     refetchInterval,
