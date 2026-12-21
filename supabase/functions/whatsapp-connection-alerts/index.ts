@@ -104,7 +104,7 @@ async function sendBrevo(apiKey: string, to: string, subject: string, htmlConten
     method: 'POST',
     headers: { 'api-key': apiKey, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      sender: { name: 'Veltzy', email: 'noreply@veltzy.com' },
+      sender: { name: 'Veltzy', email: 'noreply@veltz.group' },
       to: [{ email: to }],
       subject,
       htmlContent,
