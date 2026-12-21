@@ -71,7 +71,7 @@ Deno.serve(async (req) => {
                 'Content-Type': 'application/json',
               },
               body: JSON.stringify({
-                sender: { name: 'Veltzy', email: 'noreply@veltzy.com' },
+                sender: { name: 'Veltzy', email: 'noreply@veltz.group' },
                 to: [{ email }],
                 subject: `Lembrete: ${task.title}`,
                 textContent: reminder.content,
